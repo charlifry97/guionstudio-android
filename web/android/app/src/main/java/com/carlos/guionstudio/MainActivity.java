@@ -20,6 +20,13 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GsLanPlugin.class);
         super.onCreate(savedInstanceState);
 
+        // El texto de la página no sigue el «tamaño de fuente» del sistema: con la letra
+        // del móvil agrandada, las barras y botones crecían hasta ocupar media pantalla.
+        // GuionStudio ya tiene su propio zoom de la hoja (botón de la lupa)
+        if (bridge != null && bridge.getWebView() != null) {
+            bridge.getWebView().getSettings().setTextZoom(100);
+        }
+
         // «Atrás» (botón o gesto): primero cierra lo que esté abierto en la app
         // (menú, ventana o panel lateral, ver window.gsBack en src/lib/mobileDrawers.ts).
         // Si no hay nada que cerrar, la app pasa al fondo en vez de cerrarse.
