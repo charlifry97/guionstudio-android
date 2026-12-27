@@ -15,6 +15,8 @@ import android.os.Build;
 import android.os.Environment;
 import android.provider.Settings;
 
+import androidx.core.content.FileProvider;
+
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -572,5 +574,55 @@ public class GsLanPlugin extends Plugin {
         StringBuilder hex = new StringBuilder();
         for (byte b : digest.digest(text.getBytes(StandardCharsets.UTF_8))) hex.append(String.format("%02x", b));
         return hex.toString();
+    }
+
+    /**
+     * «Actualizar programa»: descarga el APK de la última versión (avisos «updateProgress»)
+     * y abre el instalador de Android, donde basta con pulsar «Instalar».
+     */
+    @PluginMethod
+    public void installUpdate(PluginCall call) {
+        String url = call.getString("url");
+        if (url == null || !url.startsWith("https://")) {
+            call.reject("Falta la dirección de la descarga");
+            return;
+        }
+        background(call, () -> {
+            File dir = new File(getContext().getCacheDir(), "actualizacion");
+            if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("No se pudo preparar la descarga");
+            File apk = new File(dir, "GuionStudio.apk");
+            HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(20000);
+            conn.setReadTimeout(60000);
+            conn.setRequestProperty("User-Agent", "GuionStudio-actualizador");
+            int code = conn.getResponseCode();
+            if (code / 100 != 2) throw new IOException("La descarga falló (" + code + ")");
+            long total = conn.getContentLengthLong(), done = 0, lastSent = 0;
+            try (InputStream in = conn.getInputStream(); OutputStream out = new FileOutputStream(apk)) {
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    done += n;
+                    if (done - lastSent > 256 * 1024 || done == total) {
+                        lastSent = done;
+                        JSObject p = new JSObject();
+                        p.put("bytes", done);
+                        p.put("total", total);
+                        notifyListeners("updateProgress", p);
+                    }
+                }
+            } finally {
+                conn.disconnect();
+            }
+            if (total > 0 && apk.length() != total) throw new IOException("La descarga llegó incompleta; vuelve a intentarlo");
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", apk);
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(uri, "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(install);
+            call.resolve();
+        });
     }
 }
