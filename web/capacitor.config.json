@@ -1,0 +1,8 @@
+{
+  "appId": "com.carlos.guionstudio",
+  "appName": "GuionStudio",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}

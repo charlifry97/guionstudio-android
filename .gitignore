@@ -1,0 +1,21 @@
+# Instaladores (se publican como descargas en la Release)
+*.apk
+*.aab
+
+# Dependencias y compilados
+web/node_modules/
+web/dist/
+web/android/app/build/
+web/android/build/
+web/android/.gradle/
+web/android/.kotlin/
+web/android/local.properties
+web/android/app/src/main/assets/public/
+web/android/capacitor-cordova-android-plugins/
+
+# Claves de firma: nunca en el repositorio
+*.keystore
+*.jks
+
+*.log
+.DS_Store

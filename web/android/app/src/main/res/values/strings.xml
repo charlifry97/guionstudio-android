@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">GuionStudio</string>
+    <string name="title_activity_main">GuionStudio</string>
+    <string name="package_name">com.carlos.guionstudio</string>
+    <string name="custom_url_scheme">com.carlos.guionstudio</string>
+</resources>
