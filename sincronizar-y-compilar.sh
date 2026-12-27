@@ -22,7 +22,6 @@ rsync -a --delete "$ESCRITORIO/public/" "$WEB/public/"
 cp "$ESCRITORIO/index.html" "$ESCRITORIO/tsconfig.json" "$ESCRITORIO/vite.config.ts" "$WEB/"
 
 echo "==> 2/5 Aplicando los ajustes de Android"
-cp "$AQUI/parches/androidBridge.ts" "$WEB/src/lib/androidBridge.ts"
 if ! (cd "$WEB" && patch -p1 --forward --no-backup-if-mismatch -r - < "$AQUI/parches/android.patch"); then
   echo
   echo "El parche de Android no encaja con el código nuevo del escritorio."

@@ -48,7 +48,7 @@ import {
   safeFileStem,
 } from './lib/parser';
 import { exportStoryWord, triggerDownload } from './lib/exporters';
-import { loadDictionaries } from './lib/spellEngine';
+import { loadDictionaries, setActiveLanguages } from './lib/spellEngine';
 import { I18nProvider } from './contexts/I18nContext';
 import { UI_DICT, UI_LANGUAGES } from './lib/i18n';
 import {
@@ -87,6 +87,8 @@ import {
 } from './lib/storage';
 import { applyStructureWidth } from './components/PanelResizer';
 import { ReferencesWorkspace } from './components/ReferencesWorkspace';
+import { LanSyncDialog } from './components/LanSyncDialog';
+import { MotherFolder } from './components/MotherFolder';
 
 // Ancho guardado del panel de estructura, antes del primer dibujo
 applyStructureWidth();
@@ -225,6 +227,8 @@ export default function App() {
 
   const [paperName, setPaperName] = useState<PaperPresetName>(() => loadPaperPreset());
   const [zoom, setZoom] = useState<number>(() => loadZoom());
+  // Menú «Sincronización LAN» abierto desde el menú principal
+  const [lanSyncOpen, setLanSyncOpen] = useState(false);
   const [themePref, setThemePref] = useState<ThemePreference>(() => loadThemePreference());
   const [systemDark, setSystemDark] = useState<boolean>(() =>
     typeof window !== 'undefined'
@@ -254,12 +258,14 @@ export default function App() {
 
   useEffect(() => {
     if (!spellEnabled) {
+      setActiveLanguages([]); // corrector apagado: se sueltan todos los diccionarios
       setSpellLoading(false);
       return;
     }
     let cancelled = false;
     setSpellLoading(true);
     const targets = [spellLang, ...spellExtraLangs.filter((l) => l !== spellLang)];
+    setActiveLanguages(targets); // los idiomas que ya no se usan dejan de ocupar memoria
     void loadDictionaries(targets).then((loaded) => {
       if (cancelled) return;
       setSpellReady(loaded.includes(spellLang) || loaded.length > 0);
@@ -1334,6 +1340,9 @@ export default function App() {
         case 'about':
           setModal({ type: 'about' });
           break;
+        case 'lan-sync':
+          setLanSyncOpen(true);
+          break;
         default:
           break;
       }
@@ -1613,6 +1622,18 @@ export default function App() {
               onOpenManageHighlights={() => setModal({ type: 'highlights' })}
               onNotify={notify}
             />
+            {/* La Carpeta madre también desde Guion (recogida al principio) */}
+            <MotherFolder
+              key={`guion-${activeDoc.projectTitle}`}
+              project={activeDoc.projectTitle}
+              initiallyOpen={false}
+              metadata={activeDoc.metadata}
+              onOpenFile={(path) => void openFolderFile(path)}
+              onRenamed={handleRenamedFile}
+              onReordered={handleReorderedFiles}
+              onDeleted={handleDeletedFile}
+              onApplyMetadata={(metadata) => updateDoc(activeDoc.id, (d) => ({ ...d, metadata, modified: true }))}
+            />
           </div>
         ) : activeDoc.viewMode === 'refs' ? (
           <div
@@ -1873,6 +1894,13 @@ export default function App() {
       )}
 
       {modal.type === 'about' && <AboutModal onClose={() => setModal({ type: 'none' })} />}
+      {lanSyncOpen && (
+        <LanSyncDialog
+          project={activeDoc?.projectTitle ?? ''}
+          anchor={document.querySelector<HTMLElement>('button[aria-label="' + t.topBar.menuTooltip + '"]')}
+          onClose={() => setLanSyncOpen(false)}
+        />
+      )}
 
       {modal.type === 'templates' && (
         <TemplatesModal

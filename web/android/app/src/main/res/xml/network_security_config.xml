@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La Sincronización LAN habla con el PC por HTTP dentro de la red local
+     (punto de acceso del móvil). El PC exige el código de emparejamiento. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

@@ -1,22 +1,59 @@
-// Puente con la app Android (Capacitor). Solo existe en la copia para Android.
-// No importa paquetes de Capacitor: usa los plugins nativos que Capacitor
-// expone en window.Capacitor.Plugins, así la app web sigue compilando igual.
+// Puente con GuionStudio para Android (Capacitor). En escritorio y navegador
+// no hace nada: isAndroidApp() es falso. No importa paquetes de Capacitor:
+// usa los plugins nativos que Capacitor expone en window.Capacitor.Plugins.
+
+export type FsEntry = { name: string; type: 'file' | 'directory'; size: number; mtime: number; uri: string };
+
+type Dir = 'DOCUMENTS' | 'CACHE' | 'EXTERNAL' | 'DATA';
+
+export type FilesystemPlugin = {
+  writeFile: (o: { path: string; data: string; directory: Dir; recursive?: boolean }) => Promise<{ uri: string }>;
+  readFile: (o: { path: string; directory: Dir }) => Promise<{ data: string }>;
+  readdir: (o: { path: string; directory: Dir }) => Promise<{ files: FsEntry[] }>;
+  mkdir: (o: { path: string; directory: Dir; recursive?: boolean }) => Promise<void>;
+  rmdir: (o: { path: string; directory: Dir; recursive?: boolean }) => Promise<void>;
+  deleteFile: (o: { path: string; directory: Dir }) => Promise<void>;
+  rename: (o: { from: string; to: string; directory: Dir; toDirectory?: Dir }) => Promise<void>;
+  stat: (o: { path: string; directory: Dir }) => Promise<{ type: 'file' | 'directory'; size: number; uri: string }>;
+  getUri: (o: { path: string; directory: Dir }) => Promise<{ uri: string }>;
+};
+
+export type LanHost = { ip: string; name: string; id: string; author?: string };
+export type LanManifest = { files: { path: string; size: number; sha1: string; mtime: number }[]; dirs: string[] };
+type LanReply = { status: number; body: string };
+
+/** Plugin nativo propio de la app Android (GsLanPlugin.java) */
+export type GsLanPlugin = {
+  scan: (o: { port: number }) => Promise<{ hosts: LanHost[]; networks: string[] }>;
+  request: (o: { method: string; url: string; headers?: Record<string, string>; body?: string }) => Promise<LanReply>;
+  /** `id` identifica el archivo en los avisos «progress» (bytes que ya han pasado) */
+  download: (o: { url: string; headers?: Record<string, string>; path: string; id?: string }) => Promise<LanReply>;
+  upload: (o: { url: string; headers?: Record<string, string>; path: string; id?: string }) => Promise<LanReply>;
+  addListener?: (
+    event: 'progress',
+    callback: (p: { id: string; bytes: number; total: number }) => void
+  ) => Promise<{ remove: () => unknown }> | { remove: () => unknown };
+  manifest: (o: { path: string }) => Promise<LanManifest>;
+  deviceName: () => Promise<{ name: string }>;
+  storageStatus?: () => Promise<{ granted: boolean; documents: string; private: string; sdk: number }>;
+  requestStorage?: () => Promise<void>;
+  migrateStorage?: () => Promise<{ moved: number }>;
+};
 
 type CapPlugins = {
-  Filesystem?: {
-    writeFile: (o: {
-      path: string;
-      data: string;
-      directory: string;
-      recursive?: boolean;
-    }) => Promise<{ uri: string }>;
-  };
+  Filesystem?: FilesystemPlugin;
   Share?: {
     share: (o: { title?: string; text?: string; files?: string[]; dialogTitle?: string }) => Promise<unknown>;
   };
+  GsLan?: GsLanPlugin;
 };
 
-type Cap = { isNativePlatform?: () => boolean; getPlatform?: () => string; Plugins?: CapPlugins };
+type Cap = {
+  isNativePlatform?: () => boolean;
+  getPlatform?: () => string;
+  convertFileSrc?: (uri: string) => string;
+  Plugins?: CapPlugins;
+};
 
 const cap = (): Cap | undefined => (window as unknown as { Capacitor?: Cap }).Capacitor;
 
@@ -25,10 +62,14 @@ export const isAndroidApp = (): boolean => {
   return Boolean(c?.isNativePlatform?.() && c.getPlatform?.() === 'android');
 };
 
-export const ANDROID_FOLDER_NOTICE =
-  'La Carpeta madre y las Medias solo están en la versión de escritorio. En Android tus proyectos se guardan dentro de la app; usa Exportar para sacar los archivos (se guardan en Documentos/GuionStudio).';
+export const androidFs = (): FilesystemPlugin | undefined => cap()?.Plugins?.Filesystem;
+export const androidLan = (): GsLanPlugin | undefined => cap()?.Plugins?.GsLan;
+export const androidFileSrc = (uri: string): string => cap()?.convertFileSrc?.(uri) ?? uri;
 
-function toast(message: string) {
+export const ANDROID_FOLDER_NOTICE =
+  'Esta función no está disponible en Android. Usa la Sincronización LAN para pasar la Carpeta madre al PC.';
+
+export function androidToast(message: string) {
   const el = document.createElement('div');
   el.textContent = message;
   el.style.cssText =
@@ -54,14 +95,14 @@ export async function androidSaveFile(blob: Blob, fileName: string): Promise<voi
   const plugins = cap()?.Plugins ?? {};
   const fs = plugins.Filesystem;
   if (!fs) {
-    toast('No se pudo guardar: falta el módulo de archivos de Android.');
+    androidToast('No se pudo guardar: falta el módulo de archivos de Android.');
     return;
   }
   const safeName = fileName.replace(/[\\/:*?"<>|]/g, '_');
   const data = await blobToBase64(blob);
   try {
     await fs.writeFile({ path: `GuionStudio/${safeName}`, data, directory: 'DOCUMENTS', recursive: true });
-    toast(`Guardado en Documentos/GuionStudio/${safeName}`);
+    androidToast(`Guardado en Documentos/GuionStudio/${safeName}`);
     return;
   } catch {
     // Sin acceso a Documentos: se comparte desde la caché
@@ -71,10 +112,10 @@ export async function androidSaveFile(blob: Blob, fileName: string): Promise<voi
     if (plugins.Share) {
       await plugins.Share.share({ title: safeName, files: [uri], dialogTitle: 'Guardar o enviar archivo' });
     } else {
-      toast('Archivo creado, pero no se pudo abrir el menú Compartir.');
+      androidToast('Archivo creado, pero no se pudo abrir el menú Compartir.');
     }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    if (!/cancel/i.test(msg)) toast(`No se pudo guardar el archivo: ${msg}`);
+    if (!/cancel/i.test(msg)) androidToast(`No se pudo guardar el archivo: ${msg}`);
   }
 }
