@@ -27,7 +27,7 @@ La misma app que [GuionStudio para Linux](https://github.com/charlifry97/GuionSt
 
 ## Instalar
 
-1. Descarga `GuionStudio-3.1.1-debug.apk` desde [Releases](https://github.com/charlifry97/guionstudio-android/releases/latest).
+1. Descarga `GuionStudio-3.2.0-debug.apk` desde [Releases](https://github.com/charlifry97/guionstudio-android/releases/latest).
 2. Ábrelo en el móvil y permite instalar apps de origen desconocido.
 3. La primera vez, en la Carpeta madre pulsa **«Usar Documentos/GuionStudio»** y concede el acceso a los archivos.
 
