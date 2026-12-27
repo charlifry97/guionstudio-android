@@ -93,7 +93,9 @@ export async function buildWorkspaceFile(
   title: string,
   metadata: ProjectMetadata,
   fmt: ExportFormat,
-  highlights?: HighlightsPayload
+  highlights?: HighlightsPayload,
+  /** Papel nuevo: se permite crear el archivo en blanco */
+  allowEmpty = false
 ): Promise<Uint8Array | string> {
   const project: GuionProjectFile = {
     version: 2,
@@ -104,7 +106,7 @@ export async function buildWorkspaceFile(
     story_sections: { Argumento: '', Sinopsis: '', Storyline: '', Logline: '', ...(section === 'Guion' ? {} : { [section]: text }) },
     highlights: highlights ?? { categories: {}, ranges: [] },
   };
-  return buildSectionBytes(project, section, fmt);
+  return buildSectionBytes(project, section, fmt, allowEmpty);
 }
 
 export function getProjectSectionsMap(
@@ -124,11 +126,12 @@ export function getProjectSectionsMap(
 export async function buildSectionBytes(
   project: GuionProjectFile,
   section: PartialSectionName | 'Escaleta',
-  fmt: ExportFormat
+  fmt: ExportFormat,
+  allowEmpty = false
 ): Promise<Uint8Array | string> {
   const sections = getProjectSectionsMap(project);
   const content = sections[section];
-  if (!content || !content.trim()) {
+  if (!allowEmpty && (!content || !content.trim())) {
     throw new Error(`La sección «${section}» está vacía.`);
   }
 
