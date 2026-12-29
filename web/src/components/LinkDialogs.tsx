@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { Copy, Mail, MessageCircle } from 'lucide-react';
 import { useI18n } from '../contexts/I18nContext';
 import { contactLink } from '../lib/collaborators';
+import { PROFILE_DICT } from '../lib/i18nProfile';
 import { REVIEW_DICT } from '../lib/i18nReview';
 import { LINK_DAYS, cancelLink, cleanBox, collectReturns, fetchPack, loadLinks, mailbox, parseLink, saveMailbox, type OpenLink, type Returned, type SentLink } from '../lib/mailbox';
 import { readPack } from '../lib/review';
@@ -14,7 +15,7 @@ const box = 'rounded-xl border border-[var(--gs-border)] p-3 flex flex-col gap-2
 /** El texto de un fallo del buzón en el idioma de la persona */
 export const useLinkErrors = () => {
   const { lang } = useI18n();
-  const { errors } = REVIEW_DICT[lang].link;
+  const errors = { ...PROFILE_DICT[lang].errors, ...REVIEW_DICT[lang].link.errors };
   return (e: unknown): string => errors[(e as Error)?.message as keyof typeof errors] ?? errors.failed;
 };
 const Copier = ({ text, main }: { text: string; main?: boolean }) => {
@@ -28,15 +29,15 @@ const Copier = ({ text, main }: { text: string; main?: boolean }) => {
   );
 };
 
-export function LinkStep({ link, contact, onClose }: { link: SentLink; contact: string; onClose: () => void }) {
+export function LinkStep({ link, contact, back, onClose }: { link: SentLink; contact: string; /** Lleva una revisión de vuelta, no un guion para revisar */ back?: boolean; onClose: () => void }) {
   const { lang } = useI18n();
   const r = REVIEW_DICT[lang];
-  const to = contactLink(contact, r.mailSubject(link.title), r.link.body(link.title, link.url));
+  const to = contactLink(contact, back ? r.backSubject(link.title) : r.mailSubject(link.title), (back ? r.link.backBody : r.link.body)(link.title, link.url));
   return (
     <div className="flex flex-col gap-3 text-sm">
       <p role="status" className="font-medium">{r.link.ready}</p>
       <input readOnly aria-label={r.link.ready} value={link.url} onFocus={(e) => e.target.select()} className={`${inputCls} font-mono text-xs`} />
-      <p>{r.link.warn}</p>
+      <p>{back ? r.link.backWarn(link.to) : r.link.warn}</p>
       <p className="text-xs text-[var(--gs-muted)]">{r.link.expires(new Date(link.at + LINK_DAYS * 86_400_000).toLocaleDateString(lang))}</p>
       <div className="flex flex-wrap justify-end gap-2">
         {to && (

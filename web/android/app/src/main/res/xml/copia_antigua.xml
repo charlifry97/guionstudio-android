@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- La firma de escritor vive aquí: no sale del móvil en la copia de Google -->
+<full-backup-content>
+    <exclude domain="root" path="app_webview" />
+</full-backup-content>

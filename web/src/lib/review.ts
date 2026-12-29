@@ -30,6 +30,14 @@ interface Common {
   mode: ReviewMode;
   at: number;
   project: GuionProjectFile;
+  /** Al recibirlo: quién lo firma, ya comprobado. Nunca se lee del paquete */
+  by?: Sender;
+  /** Al recibirlo: se cambió después de firmarlo */
+  tampered?: boolean;
+}
+export interface Sender {
+  number: string;
+  name: string;
 }
 export interface SendPack extends Common {
   kind: 'send';
@@ -139,6 +147,8 @@ export interface Reviewing {
   at: number;
   sent: string[];
   base: GuionProjectFile;
+  /** El escritor que lo envió, si iba firmado: se le puede devolver a su número */
+  by?: Sender;
 }
 export function reviewingOf(doc: ProjectDocument): Reviewing | null {
   const r = doc.extra.reviewing;
@@ -146,6 +156,7 @@ export function reviewingOf(doc: ProjectDocument): Reviewing | null {
   return {
     id: str(r.id), from: str(r.from), me: str(r.me), reader: str(r.reader), mode: r.mode === 'edit' ? 'edit' : 'comment',
     message: str(r.message, 5000), at: Number(r.at) || 0, sent: strings(r.sent), base: r.base as unknown as GuionProjectFile,
+    ...(isRecord(r.by) && str(r.by.number) ? { by: { number: str(r.by.number), name: str(r.by.name) } } : {}),
   };
 }
 export const signReview = (doc: ProjectDocument, me: string): ProjectDocument =>
@@ -160,6 +171,7 @@ export function openPack(pack: SendPack, me: string): ProjectDocument {
     sent: Object.keys(readComments(doc)),
     // Con las fichas ya identificadas, para que lo devuelto hable de las mismas escenas
     base: bare({ ...pack.project, cards: doc.cards }),
+    ...(pack.by ? { by: pack.by } : {}),
   };
   return { ...doc, extra: { ...doc.extra, reviewing } };
 }
@@ -418,6 +430,37 @@ export function importReturn(doc: ProjectDocument, pack: Pack): { doc: ProjectDo
   if (added || Object.keys(changes).length !== Object.keys(known).length)
     next = putReviews(next, { ...reviews, [review]: { by: pack.me, at: pack.at, changes } });
   return { doc: next, review, comments, changes: added };
+}
+
+/** El proyecto elegido a mano para una devolución: desde ahora se reconoce solo */
+export function adoptReturn(doc: ProjectDocument, pack: ReturnPack): ProjectDocument {
+  const of = pack.base.project_id;
+  const known = strings(doc.extra.same_as);
+  return !of || of === doc.projectId || known.includes(of) ? doc : { ...doc, extra: { ...doc.extra, same_as: [...known, of] } };
+}
+
+export interface ReturnPlace {
+  key: string;
+  /** Archivo y fecha, para distinguir dos con el mismo título */
+  detail: string;
+  doc: ProjectDocument;
+}
+/**
+ * Dónde puede ir una devolución. Un proyecto anterior a la 4.0 no guarda su identificador hasta
+ * que se guarda: al reabrirlo es otro, y solo queda compararlo por contenido y título.
+ */
+export function placesFor(all: ReturnPlace[], pack: ReturnPack): { places: ReturnPlace[]; pick: string; sure: boolean; /** Un solo proyecto con su mismo título y contenido */ twin: boolean } {
+  const own = all.filter((p) => !reviewingOf(p.doc));
+  const exact = own.find((p) => importReturn(p.doc, pack));
+  if (exact) return { places: [exact], pick: exact.key, sure: true, twin: false };
+  // Al abrir un guion sus títulos pasan a mayúsculas: no cuenta como otro texto
+  const plain = (t: string) => t.replace(/\s+/g, ' ').trim().toLocaleLowerCase();
+  const [title, text] = [plain(pack.base.title), plain(pack.base.content)];
+  const like = ({ doc }: ReturnPlace) =>
+    (plain(doc.projectTitle) === title ? 1 : 0) + (text && plain(doc.content) === text ? 2 : 0);
+  const score = new Map(own.map((p) => [p, like(p)]));
+  const places = [...own].sort((a, b) => score.get(b)! - score.get(a)!);
+  return { places, pick: places[0] && score.get(places[0]) ? places[0].key : '', sure: false, twin: places.filter((p) => score.get(p) === 3).length === 1 };
 }
 
 type Mark = NonNullable<UndoEntry['marks']>[number];

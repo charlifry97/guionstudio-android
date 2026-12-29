@@ -98,6 +98,7 @@ import {
   loadUILanguage,
   loadZoom,
   parseImportedFile,
+  plainProject,
   removeRecentProject,
   removeRecoverySession,
   restoreRecentProject,
@@ -123,7 +124,7 @@ import { BackupsDialog } from './components/BackupsDialog';
 import { MergeDialog, PendingBanner } from './components/MergeDialog';
 import { LanSyncDialog } from './components/LanSyncDialog';
 import { MotherFolder } from './components/MotherFolder';
-import { PackDialog, ReturnDialog, UnpackDialog } from './components/ReviewDialogs';
+import { COPY, PackDialog, canChoosePlace, ReturnDialog, UnpackDialog } from './components/ReviewDialogs';
 import { ReviewActions } from './components/ReviewActions';
 import { WifiDialog, type ToSend } from './components/WifiDialog';
 import { dropReceived } from './lib/wifi';
@@ -133,9 +134,18 @@ import { collectReturns, loadLinks, markTaken, openedLink, rememberOpened, type 
 import { ReviewView } from './components/ReviewView';
 import { btnPrimary, btnSecondary } from './components/Modals';
 import { loadMyName } from './lib/collaborators';
+import { DEVICE_SIGN, DeviceSignDialog } from './components/DeviceSignDialog';
+import { InboxDialog } from './components/InboxDialog';
+import { ProfileDialog } from './components/ProfileDialog';
+import { PROFILE_DICT } from './lib/i18nProfile';
+import { checkInbox, finishLetter } from './lib/inbox';
+import type { Letter } from './lib/post';
+import { askLater, askedLater, fileVerdict, loadProfile, myself, penName, publishIfNeeded, signOwn, useMyself, useProfileState } from './lib/profile';
+import { showNumber, type Verdict } from './lib/writerId';
+import { rememberWriter } from './lib/writersBook';
 import { findSpot, readComments } from './lib/comments';
 import { REVIEW_DICT } from './lib/i18nReview';
-import { PACK_EXT, importReturn, openPack, readPack, reviewingOf, signReview, waitingOf, type ReturnPack, type SendPack } from './lib/review';
+import { PACK_EXT, adoptReturn, importReturn, openPack, placesFor, readPack, reviewingOf, signReview, waitingOf, type ReturnPack, type SendPack } from './lib/review';
 
 // Ancho guardado del panel de estructura, antes del primer dibujo
 applyStructureWidth();
@@ -178,8 +188,11 @@ type ActiveModal =
   | { type: 'quit-unsaved' }
   | { type: 'pack'; docId: string }
   | { type: 'give-back'; docId: string }
-  | { type: 'unpack'; raw: string; link?: OpenLink; returned?: Returned; /** De los guardados al llegar por wifi */ received?: string }
+  | { type: 'unpack'; raw: string; link?: OpenLink; returned?: Returned; /** De los guardados al llegar por wifi */ received?: string; /** Del buzón del número de escritor */ letter?: Letter }
   | { type: 'links' }
+  | { type: 'inbox' }
+  | { type: 'device-sign' }
+  | { type: 'profile'; first?: boolean }
   | { type: 'collaborator' }
   | { type: 'wifi'; me: string; sending: ToSend | null; join?: boolean }
   | { type: 'templates' };
@@ -230,6 +243,11 @@ export default function App() {
   const [uiLang, setUiLang] = useState<UILanguage>(() => loadUILanguage());
   const t = UI_DICT[uiLang];
   const rt = REVIEW_DICT[uiLang];
+  const pt = PROFILE_DICT[uiLang];
+  const own = useMyself();
+  const profileState = useProfileState();
+  /** La firma de cada archivo abierto, tal como estaba en disco */
+  const signatures = useRef(new Map<string, Verdict>());
   const [shortcuts, setShortcuts] = useState<Record<string, string>>(() => loadShortcuts());
   const [spellEnabled, setSpellEnabled] = useState<boolean>(() => loadSpellEnabled());
   const [spellLang, setSpellLang] = useState<SpellLanguage>(() => loadSpellLanguage());
@@ -537,6 +555,22 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeDoc?.content, activeDoc?.cards, activeDoc?.extra, inReview]);
 
+  /** Lo recibido queda guardado en la carpeta elegida; después, Guardar escribe en ese mismo archivo */
+  const keepReceived = async (doc: ProjectDocument) => {
+    const project = serializeProject(doc);
+    const text = JSON.stringify(project, null, 2);
+    try {
+      const { saved } = await folderRequest('', 'received-save', { name: doc.projectTitle, text });
+      if (!saved) return;
+      const name = saved.split(/[\\/]/).pop()!;
+      onDisk.current.set(saved, text);
+      setRecents(upsertRecentProject({ id: `recent-path-${saved}`, name, filePath: saved, title: doc.projectTitle, updatedAt: Date.now(), project }));
+      updateDoc(doc.id, (d) => ({ ...d, fileName: name, filePath: saved, modified: !sameProject(serializeProject(d), project) }));
+      notify(rt.place.saved(saved), { duration: 7000 });
+    } catch (e) {
+      notify(rt.place.failed(e instanceof Error ? e.message : String(e)), { duration: 12000 });
+    }
+  };
   const startReview = (pack: SendPack, me: string) => {
     setModal({ type: 'none' });
     // El mismo paquete otra vez: se sigue donde se dejó
@@ -545,35 +579,107 @@ export default function App() {
     const saved = recents.find((e) => (e.project.reviewing as { id?: string } | undefined)?.id === pack.id);
     if (saved) return handleOpenRecent(saved);
     const doc = openPack(pack, me);
+    if (pack.tampered) notify(pt.tampered, { duration: 12000 });
+    if (pack.by) rememberWriter(pack.by);
     // Título aparte: ni su carpeta ni sus copias se confunden con las de un proyecto propio
     const title = `${doc.projectTitle || t.common.untitled} (${pack.from || rt.someone})`;
-    setDocs((prev) => [...prev, { ...doc, projectTitle: title }]);
+    const mine = { ...doc, projectTitle: title };
+    setDocs((prev) => [...prev, mine]);
     setActiveTabId(doc.id);
+    if (canChoosePlace()) void keepReceived(mine);
   };
-  /** El proyecto de este equipo al que pertenece una devolución: abierto o en Recientes */
-  const findReturned = (pack: ReturnPack): ProjectDocument | null => {
-    const open = docsRef.current.find((d) => importReturn(d, pack));
-    if (open) return open;
-    const entry = recents.find((e) => importReturn(createDocFromProject(e.project), pack));
-    return entry ? createDocFromProject(entry.project) : null;
-  };
-  const bringReturn = (pack: ReturnPack) => {
+  /** El proyecto ya abierto que corresponde a uno de Recientes, como lo decide handleOpenRecent */
+  const openOf = (e: RecentProjectEntry) =>
+    [...docsRef.current].reverse().find((d) => !reviewingOf(d) && ((e.filePath && d.filePath === e.filePath) || (e.name && d.fileName === e.name) || (e.title && d.projectTitle === e.title)));
+  /** Los proyectos de este equipo a los que puede pertenecer una devolución: abiertos y en Recientes */
+  const findReturned = (pack: ReturnPack) =>
+    placesFor(
+      [
+        ...docsRef.current.map((doc) => ({ key: doc.id, detail: [doc.fileName, rt.back.opened].filter(Boolean).join(' · '), doc })),
+        ...recents
+          .filter((e) => !openOf(e))
+          .map((e) => ({ key: `r:${e.id}:${e.name}`, detail: `${e.name} · ${new Date(e.updatedAt).toLocaleDateString(uiLang)}`, doc: { ...createDocFromProject(e.project), projectTitle: e.project.title || e.title } })),
+      ],
+      pack
+    );
+  const bringReturn = (pack: ReturnPack, key: string) => {
     setModal({ type: 'none' });
     const place = (id: string) => {
-      updateDoc(id, (d) => importReturn(d, pack)?.doc ?? d);
+      updateDoc(id, (d) => importReturn(adoptReturn(d, pack), pack)?.doc ?? d);
       setActiveTabId(id);
       openReview(id);
       notify(rt.incorporated(pack.me || rt.someone));
     };
-    const open = docsRef.current.find((d) => importReturn(d, pack));
-    if (open) return place(open.id);
-    const entry = recents.find((e) => importReturn(createDocFromProject(e.project), pack));
+    if (key === COPY) {
+      const doc = createDocFromProject(pack.base, { modified: true });
+      setDocs((prev) => [...prev, doc]);
+      window.setTimeout(() => place(doc.id), 0);
+      return;
+    }
+    if (docsRef.current.some((d) => d.id === key)) return place(key);
+    const entry = recents.find((e) => `r:${e.id}:${e.name}` === key);
     if (!entry) return;
     handleOpenRecent(entry);
     window.setTimeout(() => {
-      const doc = docsRef.current.find((d) => importReturn(d, pack));
+      const doc = openOf(entry);
       if (doc) place(doc.id);
     }, 0);
+  };
+
+  // Perfil: se lee al abrir y, si no hay, se ofrece una vez cuando no hay nada más en pantalla
+  useEffect(() => {
+    void loadProfile();
+  }, []);
+  // Desde Sincronización LAN, que se abre en dos sitios
+  useEffect(() => {
+    const open = () => setModal({ type: 'device-sign' });
+    window.addEventListener(DEVICE_SIGN, open);
+    return () => window.removeEventListener(DEVICE_SIGN, open);
+  }, []);
+  const offered = useRef(false);
+  useEffect(() => {
+    if (offered.current || profileState === 'loading' || modal.type !== 'none') return;
+    if (profileState === 'ok' || activeTabId !== 'home' || (profileState === 'none' && askedLater())) return void (offered.current = true);
+    const timer = window.setTimeout(() => {
+      offered.current = true;
+      setModal((m) => (m.type === 'none' ? { type: 'profile', first: true } : m));
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [profileState, modal.type, activeTabId]);
+  useEffect(() => {
+    if (profileState !== 'ok' || !myself()?.data.online) return;
+    const timer = window.setTimeout(() => {
+      void publishIfNeeded()
+        .then(() => checkInbox())
+        .then((list) => list.length && notify(pt.waiting(list.length), { actionLabel: pt.see, onAction: () => setModal({ type: 'inbox' }), duration: 20000 }))
+        .catch((e) => console.info('No se ha podido mirar el buzón:', e));
+    }, 3500);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileState]);
+
+  /** Lo del buzón se borra de allí cuando ya está abierto aquí; quien lo manda queda en la agenda */
+  const settle = (pack: SendPack | ReturnPack) => {
+    if (modal.type !== 'unpack') return;
+    if (modal.received) dropReceived(modal.received);
+    // Por wifi se ha escrito el código de esa persona: su número queda comprobado
+    if (pack.by) rememberWriter({ ...pack.by, ...(modal.received ? { confirmed: true } : {}) });
+    if (modal.letter) void finishLetter(modal.letter.id).catch((e) => console.info('Sigue en el buzón:', e));
+  };
+  const readSignature = useCallback(
+    async (docId: string, raw: string) => {
+      const v = await fileVerdict(raw);
+      signatures.current.set(docId, v);
+      if (v.state === 'changed') notify(pt.changed, { duration: 10000 });
+    },
+    [notify, pt]
+  );
+  const signatureLine = (docId: string): string => {
+    const v = signatures.current.get(docId);
+    if (v?.state === 'changed') return pt.changed;
+    if (v?.state !== 'ok') return own ? pt.unsigned : pt.unsignedNo;
+    const day = new Date(v.by.at).toLocaleString(uiLang, { dateStyle: 'long', timeStyle: 'short' });
+    return v.by.number === own?.me.number ? pt.mine(day) : pt.other(v.by.name, showNumber(v.by.number), day);
   };
 
   // Al abrir el programa se mira si ha vuelto alguna revisión; sin enlaces enviados no se usa internet
@@ -603,7 +709,9 @@ export default function App() {
         sourceEl,
         template.storyExample || copy.name
       );
-      const doc = createDocFromTemplate(template);
+      const blank = createDocFromTemplate(template);
+      const mine = myself();
+      const doc = mine && !blank.metadata.guionista ? { ...blank, metadata: { ...blank.metadata, guionista: penName(mine.data) } } : blank;
       launchEnvelope({
         origin,
         title: doc.projectTitle || copy.name,
@@ -651,7 +759,7 @@ export default function App() {
       const same =
         !project.project_id ||
         raw === knownRaw(open.projectId, open.projectTitle) ||
-        raw === JSON.stringify(serializeProject(open), null, 2);
+        plainProject(raw) === JSON.stringify(serializeProject(open), null, 2);
       if (same) notify(t.toasts.alreadyOpen(name));
       else
         notify(t.toasts.alreadyOpenOther(name), {
@@ -716,6 +824,7 @@ export default function App() {
           modified: false,
           raw: isProject ? raw : null,
         });
+        if (isProject) void readSignature(doc.id, raw);
         setDocs((prev) => [...prev, doc]);
         setActiveTabId(doc.id);
 
@@ -833,6 +942,7 @@ export default function App() {
           modified: false,
           raw: isProject ? payload.raw : null,
         });
+        if (isProject) void readSignature(doc.id, payload.raw);
         if (isProject && isProjectPath(payload.path, doc.projectTitle))
           rememberProjectFile(doc.projectId, doc.projectTitle, payload.raw, true);
         onDisk.current.set(payload.path, payload.raw);
@@ -1008,7 +1118,7 @@ export default function App() {
       const targetName =
         forceRename || !doc.fileName ? `${stem}.guion` : doc.fileName;
       let project = serializeProject(doc);
-      let jsonContent = JSON.stringify(project, null, 2);
+      let jsonContent = JSON.stringify(await signOwn(project), null, 2);
 
       let savedDirectly = false;
       if (localNative && doc.filePath && !forceRename) {
@@ -1028,7 +1138,7 @@ export default function App() {
             await saveBackup(project.title, { kind: 'mezcla', from: loadIdentity().device || 'Este equipo', project }).catch((e) => console.info('Sin copia de la mezcla:', e));
             await adoptMergeRef.current(doc.id, project, { ...joined, turn: doc.mergeTurn ?? 0 });
             project = joined.project;
-            jsonContent = JSON.stringify(project, null, 2);
+            jsonContent = JSON.stringify(await signOwn(project), null, 2);
           }
           const res = written ? { ok: true } : await fetch('/api/local/save', {
             method: 'POST',
@@ -1061,6 +1171,7 @@ export default function App() {
         project,
       });
       setRecents(nextRecents);
+      signatures.current.set(doc.id, await fileVerdict(jsonContent));
       removeRecoverySession(doc.autosaveId);
       setRecoveryEntries((prev) => prev.filter((e) => e.id !== doc.autosaveId));
 
@@ -1941,6 +2052,12 @@ export default function App() {
         case 'give-back':
           if (activeDoc) setModal({ type: 'give-back', docId: activeDoc.id });
           break;
+        case 'inbox':
+          setModal({ type: 'inbox' });
+          break;
+        case 'profile':
+          setModal({ type: 'profile' });
+          break;
         case 'links':
           setModal({ type: 'links' });
           break;
@@ -2451,6 +2568,7 @@ export default function App() {
       {modal.type === 'metadata' && activeDoc && (
         <MetadataModal
           metadata={activeDoc.metadata}
+          signature={signatureLine(activeDoc.id)}
           onSave={(next: ProjectMetadata) =>
             updateDoc(activeDoc.id, (d) => ({ ...d, metadata: next, modified: true }))
           }
@@ -2732,6 +2850,24 @@ export default function App() {
           onClose={() => setModal({ type: 'none' })}
         />
       )}
+      {modal.type === 'device-sign' && <DeviceSignDialog onClose={() => setModal({ type: 'none' })} />}
+      {modal.type === 'inbox' && (
+        <InboxDialog
+          onOpen={(letter) => setModal({ type: 'unpack', raw: letter.text, letter })}
+          onProfile={() => setModal({ type: 'profile' })}
+          onClose={() => setModal({ type: 'none' })}
+        />
+      )}
+      {modal.type === 'profile' && (
+        <ProfileDialog
+          first={modal.first}
+          onDevice={() => setModal({ type: 'device-sign' })}
+          onClose={() => {
+            if (modal.first && !myself()) askLater();
+            setModal({ type: 'none' });
+          }}
+        />
+      )}
       {modal.type === 'collaborator' && (
         <CollaboratorDialog
           onOpen={(pack, me, link) => {
@@ -2751,7 +2887,7 @@ export default function App() {
         <WifiDialog me={modal.me} sending={modal.sending} join={modal.join} onReceive={(raw, received) => setModal({ type: 'unpack', raw, received })} onClose={() => setModal({ type: 'none' })} />
       )}
       {modal.type === 'unpack' && (
-        <UnpackDialog raw={modal.raw} find={findReturned} onOpen={(pack, me) => { if (modal.received) dropReceived(modal.received); if (modal.link) rememberOpened(pack.id, modal.link); startReview(pack, me); }} onImport={(pack) => { if (modal.received) dropReceived(modal.received); if (modal.returned) markTaken(modal.returned); bringReturn(pack); }} onClose={() => setModal({ type: 'none' })} />
+        <UnpackDialog raw={modal.raw} find={findReturned} onOpen={(pack, me) => { settle(pack); if (modal.link) rememberOpened(pack.id, modal.link); startReview(pack, me); }} onImport={(pack, place) => { settle(pack); if (modal.returned) markTaken(modal.returned); bringReturn(pack, place); }} onClose={() => setModal({ type: 'none' })} />
       )}
 
       {modal.type === 'templates' && (

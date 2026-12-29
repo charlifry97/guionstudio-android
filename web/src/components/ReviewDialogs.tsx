@@ -1,27 +1,34 @@
 // Empaquetar, desempaquetar y devolver: el guion viaja en un archivo por el medio que cada uno use.
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Link2, Mail, MessageCircle, Share2, Wifi, X } from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { Hash, Link2, Mail, MessageCircle, Share2, Wifi, X } from 'lucide-react';
 import { useI18n } from '../contexts/I18nContext';
 import { androidLan, canMobileShare, isMobileApp, mobileShare } from '../lib/androidBridge';
 import { contactLink, forgetCollaborator, loadCollaborators, loadMyName, rememberCollaborator, saveMyName } from '../lib/collaborators';
 import { readComments } from '../lib/comments';
+import { createDocFromProject } from '../lib/documents';
 import { triggerDownload } from '../lib/exporters';
-import { folderRequest, foldersBridge, toBase64 } from '../lib/folderBridge';
+import { folderRequest, foldersBridge, toBase64, type FolderReply } from '../lib/folderBridge';
+import { PROFILE_DICT } from '../lib/i18nProfile';
 import { REVIEW_DICT } from '../lib/i18nReview';
+import { sendToNumber } from '../lib/inbox';
+import { signOwn, useMyself } from '../lib/profile';
+import { withSender } from '../lib/received';
+import { normalNumber, showNumber } from '../lib/writerId';
+import { impostor, knownWriter, rememberWriter } from '../lib/writersBook';
 import { safeFileStem } from '../lib/parser';
 import {
-  PACK_EXT, importReturn, makePack, makeReturn, ownChanges, readPack, reviewingOf, type Include, type Pack, type ReturnPack, type SendPack,
+  PACK_EXT, adoptReturn, importReturn, placesFor, makePack, makeReturn, ownChanges, readPack, reviewingOf, type Include, type Pack, type ReturnPack, type SendPack,
 } from '../lib/review';
 import { openWithPassword, sealWithPassword, type Sealed } from '../lib/seal';
 import type { ProjectDocument } from '../types/guion';
-import { createLink, mailbox, sendReturn, type OpenLink, type SentLink } from '../lib/mailbox';
+import { createLink, mailbox, returnByLink, type OpenLink, type SentLink } from '../lib/mailbox';
 import { LinkStep, useLinkErrors } from './LinkDialogs';
 import type { ToSend } from './WifiDialog';
 import { ModalFrame, btnPrimary, btnSecondary, inputCls } from './Modals';
 
 const useReviewText = () => {
   const { t, lang } = useI18n();
-  return { t, r: REVIEW_DICT[lang] };
+  return { t, r: REVIEW_DICT[lang], p: PROFILE_DICT[lang] };
 };
 
 const Field = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -47,7 +54,7 @@ interface Sent {
 const lock = async (plain: string, password: string) => JSON.stringify({ application: 'GuionStudio', pack: 1, sealed: await sealWithPassword(plain, password) });
 /** Guarda el paquete: en el ordenador, junto a la Carpeta madre; si no, como una descarga */
 async function deliver(pack: Pack, project: string, stem: string, password: string): Promise<Sent> {
-  const plain = JSON.stringify(pack);
+  const plain = JSON.stringify(await signOwn(pack));
   const raw = password ? await lock(plain, password) : plain;
   const name = `${safeFileStem(stem) || 'Guion'}.${PACK_EXT}`;
   if (foldersBridge() && !isMobileApp()) {
@@ -84,27 +91,57 @@ function SentStep({ sent, contact, subject, onClose }: { sent: Sent; contact: st
   );
 }
 
-function Buttons({ onClose, action, busy, disabled, wifi, link, linkFirst }: { onClose: () => void; action: string; busy?: boolean; disabled?: boolean; wifi?: boolean; link?: string; linkFirst?: boolean }) {
+function Buttons({ onClose, action, busy, disabled, wifi, link, linkFirst, number }: { onClose: () => void; action: string; busy?: boolean; disabled?: boolean; wifi?: boolean; link?: string; linkFirst?: boolean; /** Enviar al número de escritor: lo más directo cuando se puede */ number?: string }) {
   const { t, r } = useReviewText();
   return (
     <div className="mt-1 pt-3 border-t border-[var(--gs-border)] flex flex-wrap justify-end gap-2">
       <button type="button" onClick={onClose} className={btnSecondary}>{t.common.cancel}</button>
       {wifi && canWifi() && <button type="submit" value="wifi" className={btnSecondary} disabled={busy || disabled}><Wifi className="w-3.5 h-3.5" /> {r.wifi.send}</button>}
       {linkFirst && <button type="submit" className={btnSecondary} disabled={busy || disabled}>{action}</button>}
-      {link && <button type="submit" value="link" className={linkFirst ? btnPrimary : btnSecondary} disabled={busy || disabled}><Link2 className="w-3.5 h-3.5" /> {link}</button>}
-      {!linkFirst && <button type="submit" className={btnPrimary} disabled={busy || disabled}>{action}</button>}
+      {link && <button type="submit" value="link" className={linkFirst && !number ? btnPrimary : btnSecondary} disabled={busy || disabled}><Link2 className="w-3.5 h-3.5" /> {link}</button>}
+      {!linkFirst && <button type="submit" className={number ? btnSecondary : btnPrimary} disabled={busy || disabled}>{action}</button>}
+      {number && <button type="submit" value="number" className={btnPrimary} disabled={busy || disabled}><Hash className="w-3.5 h-3.5" /> {number}</button>}
+    </div>
+  );
+}
+
+function DirectStep({ to, onClose }: { to: string; onClose: () => void }) {
+  const { r, p } = useReviewText();
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      <p role="status" className="font-medium">{p.sent(to || r.someone)}</p>
+      <p>{p.sentHint}</p>
+      <button type="button" className={`${btnPrimary} self-end`} onClick={onClose}>{r.close}</button>
+    </div>
+  );
+}
+/** Quién firma el paquete que se va a abrir */
+function SenderLine({ pack }: { pack: Pack }) {
+  const { p } = useReviewText();
+  if (pack.tampered) return <p role="alert" className={problem}>{p.tampered}</p>;
+  if (!pack.by) return null;
+  const fake = impostor(pack.by);
+  return (
+    <div className="text-xs">
+      <p className="text-[var(--gs-muted)] break-words">{p.signedBy(pack.by.name, showNumber(pack.by.number))} · {knownWriter(pack.by.number)?.confirmed ? p.confirmed : p.unconfirmed}</p>
+      {fake && <p role="alert" className={problem}>{p.impostor(fake.name)}</p>}
     </div>
   );
 }
 
 export function PackDialog({ doc, onWifi, onClose }: { doc: ProjectDocument; onWifi: (what: ToSend, me: string) => void; onClose: () => void }) {
-  const { r } = useReviewText();
+  const { r, p } = useReviewText();
+  const own = useMyself();
   const explain = useLinkErrors();
+  const [direct, setDirect] = useState('');
   const [link, setLink] = useState<SentLink | null>(null);
   const [people, setPeople] = useState(loadCollaborators);
   const [to, setTo] = useState(people[0]?.name ?? '');
   const [role, setRole] = useState(people[0]?.role ?? '');
   const [contact, setContact] = useState(people[0]?.contact ?? '');
+  const [typed, setTyped] = useState(people[0]?.number ? showNumber(people[0].number) : '');
+  const number = normalNumber(typed);
+  const wrong = !typed.trim() ? '' : !number ? p.badNumber : number === own?.me.number ? p.ownNumber : !own ? p.needProfile : '';
   const [from, setFrom] = useState(() => loadMyName() || doc.metadata.guionista || '');
   const [mode, setMode] = useState<'comment' | 'edit'>('comment');
   const [include, setInclude] = useState<Include>({ story: true, people: true, cards: false, comments: false });
@@ -122,24 +159,31 @@ export function PackDialog({ doc, onWifi, onClose }: { doc: ProjectDocument; onW
     try {
       saveMyName(from);
       const pack = makePack(doc, { from: from.trim(), to: to.trim(), mode, message: message.trim(), include });
-      if (way === 'wifi') {
-        rememberCollaborator({ name: to, role, contact });
-        return onWifi({ raw: JSON.stringify(pack), title: doc.projectTitle }, from.trim());
+      const person = { name: to, role, contact, ...(number ? { number } : {}) };
+      if (way === 'number') {
+        await sendToNumber(number!, JSON.stringify(await signOwn(pack)));
+        rememberWriter({ number: number!, name: knownWriter(number!)?.name || to.trim() });
+        setDirect(to.trim());
+      } else if (way === 'wifi') {
+        rememberCollaborator(person);
+        return onWifi({ raw: JSON.stringify(await signOwn(pack)), title: doc.projectTitle }, from.trim());
       }
-      if (way === 'link') {
-        const raw = JSON.stringify(pack);
+      else if (way === 'link') {
+        const raw = JSON.stringify(await signOwn(pack));
         setLink(await createLink({ raw: password ? await lock(raw, password) : raw, title: doc.projectTitle, to: to.trim() }));
       } else setSent(await deliver(pack, doc.projectTitle, [doc.projectTitle, to.trim()].filter(Boolean).join(' - '), password));
-      rememberCollaborator({ name: to, role, contact });
+      rememberCollaborator(person);
     } catch (error) {
-      setError(way === 'link' ? explain(error) : `${r.failed} ${error instanceof Error ? error.message : ''}`);
+      setError(way === 'link' || way === 'number' ? explain(error) : `${r.failed} ${error instanceof Error ? error.message : ''}`);
     }
     setBusy(false);
   };
 
   return (
-    <ModalFrame title={r.packTitle} subtitle={sent || link ? undefined : r.packIntro} onClose={onClose}>
-      {link ? (
+    <ModalFrame title={r.packTitle} subtitle={sent || link || direct ? undefined : r.packIntro} onClose={onClose}>
+      {direct ? (
+        <DirectStep to={direct} onClose={onClose} />
+      ) : link ? (
         <LinkStep link={link} contact={contact} onClose={onClose} />
       ) : sent ? (
         <SentStep sent={sent} contact={contact} subject={r.mailSubject(doc.projectTitle)} onClose={onClose} />
@@ -149,7 +193,7 @@ export function PackDialog({ doc, onWifi, onClose }: { doc: ProjectDocument; onW
             <ul className="flex flex-wrap gap-1.5">
               {people.slice(0, 8).map((p) => (
                 <li key={p.name} className={`inline-flex items-center rounded-lg border border-[var(--gs-border)] ${p.name === to ? 'bg-black/12 dark:bg-white/16 font-semibold' : ''}`}>
-                  <button type="button" aria-pressed={p.name === to} className="h-8 pl-2.5 text-xs cursor-pointer max-w-48 truncate" onClick={() => { setTo(p.name); setRole(p.role ?? ''); setContact(p.contact ?? ''); }}>
+                  <button type="button" aria-pressed={p.name === to} className="h-8 pl-2.5 text-xs cursor-pointer max-w-48 truncate" onClick={() => { setTo(p.name); setRole(p.role ?? ''); setContact(p.contact ?? ''); setTyped(p.number ? showNumber(p.number) : ''); }}>
                     {p.name}{p.role ? ` · ${p.role}` : ''}
                   </button>
                   <button type="button" aria-label={r.forget(p.name)} title={r.forget(p.name)} className="w-7 h-8 inline-flex items-center justify-center cursor-pointer text-[var(--gs-muted)] hover:text-[var(--gs-text)]" onClick={() => setPeople(forgetCollaborator(p.name))}>
@@ -165,6 +209,10 @@ export function PackDialog({ doc, onWifi, onClose }: { doc: ProjectDocument; onW
             <Field label={`${r.role} · ${r.optional}`}><input maxLength={80} value={role} onChange={(e) => setRole(e.target.value)} className={inputCls} /></Field>
             <Field label={`${r.contact} · ${r.optional}`}><input maxLength={120} value={contact} onChange={(e) => setContact(e.target.value)} className={inputCls} /></Field>
           </div>
+          <Field label={`${p.toNumber} · ${r.optional}`}>
+            <input inputMode="text" autoComplete="off" spellCheck={false} maxLength={40} placeholder={p.toNumberHint} value={typed} onChange={(e) => setTyped(e.target.value)} className={`${inputCls} font-mono`} />
+            {wrong && <span className="text-xs text-[var(--gs-muted)]">{wrong}</span>}
+          </Field>
           <fieldset className="flex flex-col gap-1.5">
             <legend className="text-xs font-medium mb-1">{r.may}</legend>
             {(['comment', 'edit'] as const).map((m) => (
@@ -192,7 +240,7 @@ export function PackDialog({ doc, onWifi, onClose }: { doc: ProjectDocument; onW
           </Field>
           <p className="text-xs text-[var(--gs-muted)]">{password ? r.passwordHint : r.service}</p>
           {error && <p role="alert" className={problem}>{error}</p>}
-          <Buttons onClose={onClose} action={r.saveFile} wifi link={mailbox() ? r.link.create : undefined} busy={busy} disabled={!to.trim() || !from.trim()} />
+          <Buttons onClose={onClose} action={r.saveFile} wifi link={mailbox() ? r.link.create : undefined} number={number && !wrong && mailbox() ? p.send : undefined} busy={busy} disabled={!to.trim() || !from.trim()} />
         </form>
       )}
     </ModalFrame>
@@ -200,10 +248,16 @@ export function PackDialog({ doc, onWifi, onClose }: { doc: ProjectDocument; onW
 }
 
 export function ReturnDialog({ doc, onSign, onWifi, via, onClose }: { doc: ProjectDocument; /** Llegó por un enlace: se puede devolver por él */ via?: OpenLink | null; onWifi: (what: ToSend, me: string) => void; onSign: (name: string) => ProjectDocument; onClose: () => void }) {
-  const { r } = useReviewText();
+  const { r, p } = useReviewText();
+  const own = useMyself();
   const reviewing = reviewingOf(doc)!;
+  /** Quien lo mandó tiene número: se le devuelve directamente */
+  const by = own && mailbox() && reviewing.by?.number !== own.me.number ? reviewing.by : undefined;
+  const [direct, setDirect] = useState('');
   const explain = useLinkErrors();
   const [back, setBack] = useState(false);
+  /** Enlace nuevo con la revisión: el guion no llegó por uno, o ya no existe */
+  const [made, setMade] = useState<SentLink | null>(null);
   const [me, setMe] = useState(reviewing.me);
   const [password, setPassword] = useState('');
   const [sent, setSent] = useState<Sent | null>(null);
@@ -225,22 +279,33 @@ export function ReturnDialog({ doc, onSign, onWifi, via, onClose }: { doc: Proje
     try {
       saveMyName(me);
       const pack = makeReturn(onSign(me.trim()));
-      if (way === 'link' && via) {
-        await sendReturn(via, JSON.stringify(pack));
+      if (way === 'number') {
+        await sendToNumber(by!.number, JSON.stringify(await signOwn(pack)));
         setBusy(false);
-        return setBack(true);
+        return setDirect(by!.name);
       }
-      if (way === 'wifi') return onWifi({ raw: JSON.stringify(pack), title }, me.trim());
+      if (way === 'link') {
+        const raw = JSON.stringify(await signOwn(pack));
+        // Por el enlace original ya va cerrado con su llave: la contraseña solo hace falta en uno nuevo
+        const link = await returnByLink(via ?? null, { raw: password ? await lock(raw, password) : raw, title, to: reviewing.from });
+        setBusy(false);
+        return link ? setMade(link) : setBack(true);
+      }
+      if (way === 'wifi') return onWifi({ raw: JSON.stringify(await signOwn(pack)), title }, me.trim());
       setSent(await deliver(pack, doc.projectTitle, r.backFile(title, me.trim()), password));
     } catch (error) {
-      setError(way === 'link' ? explain(error) : `${r.failed} ${error instanceof Error ? error.message : ''}`);
+      setError(way === 'link' || way === 'number' ? explain(error) : `${r.failed} ${error instanceof Error ? error.message : ''}`);
     }
     setBusy(false);
   };
 
   return (
-    <ModalFrame title={r.returnTitle} subtitle={sent || back ? undefined : via ? `${r.reviewingOf(reviewing.from)} · ${r.mine(comments, changes)}` : r.returnIntro(reviewing.from, comments, changes)} onClose={onClose}>
-      {back ? (
+    <ModalFrame title={r.returnTitle} subtitle={sent || back || made || direct ? undefined : via ? `${r.reviewingOf(reviewing.from)} · ${r.mine(comments, changes)}` : r.returnIntro(reviewing.from, comments, changes)} onClose={onClose}>
+      {direct ? (
+        <DirectStep to={direct} onClose={onClose} />
+      ) : made ? (
+        <LinkStep link={made} contact="" back onClose={onClose} />
+      ) : back ? (
         <div className="flex flex-col gap-3 text-sm">
           <p role="status" className="font-medium">{r.link.sentBack(reviewing.from)}</p>
           <p>{r.link.sentBackHint}</p>
@@ -258,13 +323,36 @@ export function ReturnDialog({ doc, onSign, onWifi, via, onClose }: { doc: Proje
           </Field>
           <p className="text-xs text-[var(--gs-muted)]">{password ? r.passwordHint : r.service}</p>
           {error && <p role="alert" className={problem}>{error}</p>}
-          <Buttons onClose={onClose} action={r.saveFile} wifi link={via ? r.link.sendBack : undefined} linkFirst={Boolean(via)} busy={busy} disabled={!me.trim()} />
+          <Buttons onClose={onClose} action={r.saveFile} wifi link={via ? r.link.sendBack : mailbox() ? r.link.newBack : undefined} linkFirst number={by ? p.giveBack(by.name || r.someone) : undefined} busy={busy} disabled={!me.trim()} />
         </form>
       )}
     </ModalFrame>
   );
 }
 
+/** En el ordenador, la carpeta de los guiones recibidos: se ve, se cambia y queda para la próxima vez */
+export const canChoosePlace = () => Boolean(foldersBridge()) && !isMobileApp();
+export function ReceivedPlace() {
+  const { r } = useReviewText();
+  const [place, setPlace] = useState<FolderReply | null>(null);
+  const ask = (action: string) => folderRequest('', action).then(setPlace).catch(() => undefined);
+  useEffect(() => {
+    if (canChoosePlace()) void ask('received-place');
+  }, []);
+  if (!place) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-xs font-medium">{r.place.label}</span>
+      <div className="flex items-center gap-2">
+        <span className="flex-1 min-w-0 text-xs text-[var(--gs-muted)] break-all">{place.root}</span>
+        <button type="button" className={`${btnSecondary} shrink-0`} onClick={() => void ask('received-choose')}>{r.place.choose}</button>
+      </div>
+      {place.notice && <p role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">{place.notice}</p>}
+    </div>
+  );
+}
+
+export const COPY = 'copy';
 export function UnpackDialog({
   raw,
   find,
@@ -273,10 +361,11 @@ export function UnpackDialog({
   onClose,
 }: {
   raw: string;
-  /** El proyecto de este equipo al que pertenece lo que vuelve */
-  find: (pack: ReturnPack) => ProjectDocument | null;
+  /** Los proyectos de este equipo a los que puede pertenecer lo que vuelve */
+  find: (pack: ReturnPack) => ReturnType<typeof placesFor> | null;
   onOpen: (pack: SendPack, me: string) => void;
-  onImport: (pack: ReturnPack) => void;
+  /** `place`: el proyecto elegido, o COPY para abrirlo como se envió */
+  onImport: (pack: ReturnPack, place: string) => void;
   onClose: () => void;
 }) {
   const { r } = useReviewText();
@@ -287,17 +376,30 @@ export function UnpackDialog({
   const [busy, setBusy] = useState(false);
   const [typed, setMe] = useState<string | null>(null);
   const locked = outer && 'locked' in outer ? outer.locked : null;
-  const pack = opened ?? (outer && !('locked' in outer) ? outer : null);
+  const [checked, setChecked] = useState<Pack | null>(null);
+  const plain = opened ?? (outer && !('locked' in outer) ? outer : null);
+  const pack = checked ?? plain;
+  useEffect(() => {
+    if (outer && !('locked' in outer)) void withSender(outer as Pack, raw).then(setChecked);
+  }, [outer, raw]);
   const me = typed ?? loadMyName(pack?.kind === 'send' ? pack.to : '');
-  const target = useMemo(() => (pack?.kind === 'return' ? find(pack) : null), [pack]); // eslint-disable-line react-hooks/exhaustive-deps
-  const brings = useMemo(() => (target && pack ? importReturn(target, pack) : null), [target, pack]);
+  const found = useMemo(() => (pack?.kind === 'return' ? find(pack) : null), [pack]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [picked, setPicked] = useState<string | null>(null);
+  const [listing, setListing] = useState(false);
+  const place = picked ?? (found && !found.places.length ? COPY : found?.pick) ?? '';
+  const brings = useMemo(() => {
+    if (pack?.kind !== 'return') return null;
+    // Sin elegir todavía se cuenta lo que trae respecto a lo que se envió
+    const doc = found?.places.find((p) => p.key === place)?.doc ?? createDocFromProject(pack.base);
+    return importReturn(adoptReturn(doc, pack), pack);
+  }, [found, place, pack]);
 
   const unlock = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     const text = await openWithPassword(locked as Sealed, password);
     const inside = text === null ? null : readPack(text);
-    if (inside && !('locked' in inside)) setOpened(inside);
+    if (inside && !('locked' in inside)) setOpened(await withSender(inside as Pack, text!));
     else setError(text === null ? r.badPassword : r.notPack);
     setBusy(false);
   };
@@ -314,28 +416,59 @@ export function UnpackDialog({
         }}
       >
         <p>{r.sentBy(pack.from)}</p>
+        <SenderLine pack={pack} />
         <p className="text-base font-semibold break-words">{pack.project.title}</p>
         {pack.message && <p className="whitespace-pre-wrap break-words">«{pack.message}»</p>}
         <p className="text-xs text-[var(--gs-muted)]">{pack.mode === 'edit' ? r.canEdit : r.canComment}</p>
         <Field label={r.yourName}><input required autoFocus maxLength={80} value={me} onChange={(e) => setMe(e.target.value)} className={inputCls} /></Field>
+        <ReceivedPlace />
         <Buttons onClose={onClose} action={r.openReview} disabled={!me.trim()} />
       </form>
     );
-  else if (pack)
+  else if (pack && found) {
+    const news = Boolean(brings && brings.comments + brings.changes);
     body = (
       <form
         className="flex flex-col gap-3 text-sm"
         onSubmit={(e) => {
           e.preventDefault();
-          onImport(pack);
+          onImport(pack, place);
         }}
       >
         <p>{r.returnedBy(pack.me)}</p>
+        <SenderLine pack={pack} />
         <p className="text-base font-semibold break-words">{pack.base.title}</p>
-        {brings ? <><p>{r.brings(brings.comments, brings.changes)}</p><p className="text-xs text-[var(--gs-muted)]">{r.safe}</p></> : <p role="alert" className={problem}>{r.noProject(pack.base.title)}</p>}
-        <Buttons onClose={onClose} action={r.bringIn} disabled={!brings || !(brings.comments + brings.changes)} />
+        <p className="font-medium">{news ? r.brings(brings!.comments, brings!.changes) : r.back.seen}</p>
+        {!found.sure && found.twin && !listing && (
+          <p className="text-xs text-[var(--gs-muted)]">
+            {r.back.match} <button type="button" className="underline cursor-pointer" onClick={() => setListing(true)}>{r.back.other}</button>
+          </p>
+        )}
+        {!found.sure && (!found.twin || listing) && (
+          <fieldset className="flex flex-col gap-1">
+            <legend className="text-xs font-semibold">{r.back.which}</legend>
+            <p className="text-xs text-[var(--gs-muted)] mb-1">{r.back.whichHint}</p>
+            <div className="flex flex-col gap-1.5 max-h-40 overflow-y-auto">
+              {[...found.places.map((p) => ({ key: p.key, name: p.doc.projectTitle, detail: p.detail })), { key: COPY, name: r.back.copy, detail: r.back.copyHint }].map((p) => (
+                <label key={p.key} className="flex items-start gap-2 rounded-lg border border-[var(--gs-border)] px-3 py-2 cursor-pointer">
+                  <input type="radio" name="gs-return-place" className="mt-1" checked={place === p.key} onChange={() => setPicked(p.key)} />
+                  <span className="min-w-0 break-words"><span className="font-medium">{p.name}</span> <span className="block text-xs text-[var(--gs-muted)]">{p.detail}</span></span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {news && (
+          <section className="rounded-xl bg-black/5 dark:bg-white/8 p-3">
+            <h3 className="text-xs font-semibold mb-1">{r.back.todo}</h3>
+            <ol className="list-decimal pl-5 flex flex-col gap-0.5">{r.back.steps(brings!.changes > 0).map((x) => <li key={x}>{x}</li>)}</ol>
+            <p className="mt-1.5 text-xs text-[var(--gs-muted)]">{r.back.safe}</p>
+          </section>
+        )}
+        <Buttons onClose={onClose} action={news ? r.bringIn : r.back.go} disabled={!place} />
       </form>
     );
+  } else if (pack) body = <p className="text-sm">{r.back.appOnly}</p>;
   else if (locked && locked !== 'newer')
     body = (
       <form onSubmit={(e) => void unlock(e)} className="flex flex-col gap-3.5 text-sm">
@@ -348,5 +481,5 @@ export function UnpackDialog({
       </form>
     );
   else body = <p className="text-sm">{locked === 'newer' ? r.newer : r.notPack}</p>;
-  return <ModalFrame title={r.openTitle} onClose={onClose}>{body}</ModalFrame>;
+  return <ModalFrame title={pack?.kind === 'return' ? r.back.title : r.openTitle} onClose={onClose}>{body}</ModalFrame>;
 }
