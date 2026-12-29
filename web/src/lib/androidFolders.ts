@@ -143,6 +143,40 @@ class AndroidFolder {
     await this.fs.writeFile({ path: this.abs(rel), data: base64, directory: storageDir(), recursive: true });
   }
 
+  /**
+   * Cambia un archivo sin que pueda quedar a medias: lo nuevo se escribe aparte y el anterior
+   * espera con otro nombre hasta que lo nuevo está en su sitio.
+   */
+  async replace(rel: string, base64: string) {
+    const beside = (end: string) => join(parentOf(rel), `.${baseName(rel)}.${end}`);
+    const [fresh, old] = [beside('tmp'), beside('previo')];
+    await this.write(fresh, base64);
+    const had = Boolean(await this.exists(rel));
+    if (had) {
+      if (await this.exists(old)) await this.remove(old);
+      await this.move(rel, old);
+    }
+    try {
+      await this.move(fresh, rel);
+    } catch (error) {
+      if (had) await this.move(old, rel);
+      throw error;
+    }
+    if (had) await this.remove(old).catch(() => undefined);
+  }
+
+  /** Si la app se cerró entre los dos pasos de replace(), vuelve lo que había */
+  async recover(folder: string) {
+    for (const { name } of await this.list(folder)) {
+      const target = /^\.(.+)\.previo$/.exec(name)?.[1];
+      if (target && !(await this.exists(join(folder, target)))) await this.move(join(folder, name), join(folder, target));
+    }
+  }
+
+  async read(rel: string) {
+    return (await this.fs.readFile({ path: this.abs(rel), directory: storageDir() })).data;
+  }
+
   async move(from: string, to: string) {
     await this.fs.rename({ from: this.abs(from), to: this.abs(to), directory: storageDir(), toDirectory: storageDir() });
   }
@@ -305,14 +339,42 @@ export async function androidRootPath(project: string): Promise<string> {
   return decodeURIComponent(uri.replace(/^file:\/\//, ''));
 }
 
+/** Copias de seguridad: junto a la Carpeta madre y fuera de ella (backups_request() en el PC) */
+const BACKUP_RE = /^(?!\.)[\p{L}\p{N}_ .-]+\.gscopia$/u;
+
+async function androidBackups(fs: FilesystemPlugin, request: Record<string, string>): Promise<Partial<FolderReply>> {
+  const folder = new AndroidFolder(fs, join(parentOf(androidProjectRoot(request.project ?? '')), 'Copias de seguridad'));
+  const extra: Partial<FolderReply> = {};
+  if (request.action !== 'backup-list') {
+    const name = request.name ?? '';
+    if (!BACKUP_RE.test(name)) throw new Error('Nombre de copia no válido');
+    if (request.action === 'backup-save') {
+      await folder.replace(name, request.data ?? '');
+    } else if (!(await folder.exists(name))) throw new Error('Esa copia ya no existe');
+    else if (request.action === 'backup-read') extra.data = await folder.read(name);
+    else if (request.action === 'backup-delete') await folder.remove(name);
+    else throw new Error('Acción desconocida');
+  }
+  extra.backups = (await folder.list(''))
+    .filter((f) => f.type === 'file' && BACKUP_RE.test(f.name))
+    .map((f) => ({ name: f.name, size: f.size, mtime: Number(f.mtime) || 0 }));
+  return extra;
+}
+
 /** Equivalente Android de folders_request() del lanzador de escritorio */
 export async function androidFolderRequest(request: Record<string, string>): Promise<FolderReply> {
   const fs = androidFs();
   if (!fs) throw new Error('Falta el módulo de archivos del móvil');
   const project = request.project ?? '';
   await androidStorage();
+  // Antes de crear nada: hacer una copia no debe dejar carpetas de producción
+  if (request.action?.startsWith('backup-'))
+    return { root: '', entries: [], notice: '', ...(await androidBackups(fs, request)) };
   const folder = new AndroidFolder(fs, androidProjectRoot(project));
+  // Mirar si está un archivo no debe dejar carpetas de producción
+  if (request.peek && !(await folder.exists(''))) throw new Error('El archivo ya no existe');
   await folder.ensureStructure();
+  await folder.recover(parentOf(folder.inside(request.path ?? '')));
   const action = request.action;
   let notice = '';
   const extra: Partial<FolderReply> = {};
@@ -372,11 +434,13 @@ export async function androidFolderRequest(request: Record<string, string>): Pro
     // desde que se abrió (la sincronización, otra app), no se pisa.
     const target = folder.inside(request.path ?? '');
     const info = target ? await folder.exists(target) : null;
-    if (!info || info.type !== 'file') throw new Error('El archivo ya no existe');
+    // «create»: archivo nuevo con ese nombre exacto, sin pisar otro que haya aparecido
+    if (request.create && target ? info : !info || info.type !== 'file')
+      throw new Error(request.create && info ? 'changed: el archivo ha cambiado desde que se abrió' : 'El archivo ya no existe');
     const expected = Number(request.mtime) || 0;
-    if (expected && Math.abs((Number(info.mtime) || 0) - expected) > 2000)
+    if (info && expected && Math.abs((Number(info.mtime) || 0) - expected) > 2000)
       throw new Error('changed: el archivo ha cambiado desde que se abrió');
-    await folder.write(target, request.data ?? '');
+    await folder.replace(target, request.data ?? '');
     extra.saved = target;
     extra.mtime = Number((await folder.exists(target))?.mtime) || 0;
   }

@@ -197,7 +197,9 @@ export async function exportSingleSection(
 
 export async function exportCompletePackageZip(
   project: GuionProjectFile,
-  fmt: ExportFormat
+  fmt: ExportFormat,
+  /** App instalada: guarda el .guion en la Carpeta madre, sin meterlo en el paquete */
+  saveProject?: () => Promise<void>
 ): Promise<string> {
   const titleStem = safeFileStem(project.title || 'Proyecto') || 'Proyecto';
   const sections = getProjectSectionsMap(project);
@@ -217,8 +219,9 @@ export async function exportCompletePackageZip(
     exported.push({ seccion: section, archivo: `${sectionStem}/${fileName}` });
   }
 
-  // Always include editable .guion copy
-  root.file(`${titleStem}.guion`, JSON.stringify(project, null, 2));
+  const folders = foldersBridge();
+  // El paquete que se descarga lleva el .guion; en la app instalada se guarda aparte, sin versiones
+  if (!folders || !saveProject) root.file(`${titleStem}.guion`, JSON.stringify(project, null, 2));
 
   // Consistent metadata.json matching fixed project_exports.py
   const metadataJson = {
@@ -232,12 +235,12 @@ export async function exportCompletePackageZip(
   root.file('metadata.json', JSON.stringify(metadataJson, null, 2));
 
   const zipBytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
-  const folders = foldersBridge();
   if (folders) {
     // En la aplicación instalada, las carpetas se guardan dentro de la Carpeta madre
     await folders.postMessage(
       JSON.stringify({ action: 'export', project: project.title || '', zip: toBase64(zipBytes) })
     );
+    await saveProject?.();
     return 'Carpeta madre';
   }
   const zipName = `${titleStem}_completo.zip`;

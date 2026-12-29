@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import appIcon from '../assets/icono.svg';
 import {
   FilePlus2,
   FolderOpen,
-  FileText,
+  Users,
   Download,
   PackageOpen,
   X,
@@ -11,6 +11,8 @@ import {
   RefreshCw,
   Folder,
 } from 'lucide-react';
+import { REVIEW_DICT } from '../lib/i18nReview';
+import { ProjectIcon, RoleTag } from './ProjectRole';
 import { useI18n } from '../contexts/I18nContext';
 import { useHeroMotion } from '../lib/heroMotion';
 import type { LocalProjectSummary, RecentProjectEntry } from '../types/guion';
@@ -21,6 +23,8 @@ interface HomeViewProps {
   onSelectRecent: (id: string | null) => void;
   onNewProject: () => void;
   onOpenFile: (sourceEl?: HTMLElement | null) => void;
+  /** Entrar en el guion de otra persona con un enlace o por wifi */
+  onCollaborate: () => void;
   onOpenRecent: (entry: RecentProjectEntry, sourceEl?: HTMLElement | null) => void;
   onRemoveRecent: (id: string) => void;
   onExportRecentComplete: (entry: RecentProjectEntry) => void;
@@ -30,6 +34,8 @@ interface HomeViewProps {
   localProjects?: LocalProjectSummary[];
   onOpenLocalProject?: (item: LocalProjectSummary, sourceEl?: HTMLElement | null) => void;
   onRefreshLocal?: () => void;
+  /** Abrir lo que manda otra persona */
+  reviews?: ReactNode;
 }
 
 function formatDate(ts: number, locale: string): string {
@@ -52,6 +58,7 @@ export function HomeView({
   onSelectRecent,
   onNewProject,
   onOpenFile,
+  onCollaborate,
   onOpenRecent,
   onRemoveRecent,
   onExportRecentComplete,
@@ -61,6 +68,7 @@ export function HomeView({
   localProjects = [],
   onOpenLocalProject,
   onRefreshLocal,
+  reviews,
 }: HomeViewProps) {
   const { t, lang } = useI18n();
   const [localFilter, setLocalFilter] = useState('');
@@ -122,17 +130,17 @@ export function HomeView({
         <div className="gs-hero-float">
         <section
           ref={heroRef}
-          className="gs-hero rounded-2xl p-8 md:p-10 text-[#f7f7f4] flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6 md:gap-10"
+          className="gs-hero rounded-2xl p-8 md:p-10 text-[#f7f7f4] flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6"
         >
           <div className="min-w-0 flex-1">
           <h1 className="font-display text-4xl md:text-[46px] font-bold tracking-tight leading-tight text-balance">
             GuionStudio
           </h1>
-          <div className="mt-8 flex flex-wrap items-center gap-4">
+          <div className="mt-8 flex flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={onNewProject}
-              className="gs-press group h-12 sm:h-[52px] px-7 rounded-xl bg-[#f0efe9] text-[#171b22] text-[15px] font-semibold hover:bg-white hover:shadow-md hover:-translate-y-0.5 inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="gs-press group h-12 sm:h-[52px] px-5 rounded-xl bg-[#f0efe9] text-[#171b22] text-[15px] font-semibold hover:bg-white hover:shadow-md hover:-translate-y-0.5 inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FilePlus2 className="w-5 h-5 transition-transform duration-200 group-hover:rotate-[-6deg] group-hover:scale-110" />
               <span>{t.home.newScript}</span>
@@ -140,10 +148,14 @@ export function HomeView({
             <button
               type="button"
               onClick={(e) => onOpenFile(e.currentTarget)}
-              className="gs-press group h-12 sm:h-[52px] px-7 rounded-xl border border-white/25 text-[#f7f7f4] text-[15px] font-medium hover:bg-white/12 hover:-translate-y-0.5 inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="gs-press group h-12 sm:h-[52px] px-5 rounded-xl border border-white/25 text-[#f7f7f4] text-[15px] font-medium hover:bg-white/12 hover:-translate-y-0.5 inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FolderOpen className="w-5 h-5 transition-transform duration-200 group-hover:scale-110" />
               <span>{t.home.openProject}</span>
+            </button>
+            <button type="button" onClick={onCollaborate} className="gs-press group h-12 sm:h-[52px] px-5 rounded-xl border border-white/25 text-[#f7f7f4] text-[15px] font-medium hover:bg-white/12 hover:-translate-y-0.5 inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer">
+              <Users className="w-5 h-5 transition-transform duration-200 group-hover:scale-110" />
+              <span>{REVIEW_DICT[lang].collaborator.button}</span>
             </button>
           </div>
           </div>
@@ -201,12 +213,11 @@ export function HomeView({
                         onDoubleClick={(e) => onOpenRecent(entry, e.currentTarget)}
                         className="group flex-1 min-w-0 flex items-center gap-3 px-3 py-2.5 rounded-lg text-left hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
                       >
-                        <div className="w-8 h-8 rounded-lg bg-black/8 dark:bg-white/10 text-[var(--gs-text)] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-110 group-hover:rotate-[-4deg]">
-                          <FileText className="w-4 h-4" />
-                        </div>
+                        <ProjectIcon reviewing={entry.project.reviewing} />
                         <div className="min-w-0 flex-1">
-                          <div className="text-sm font-semibold text-[var(--gs-text)] truncate">
-                            {entry.title || entry.name}
+                          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--gs-text)]">
+                            <span className="truncate">{entry.title || entry.name}</span>
+                            <RoleTag reviewing={entry.project.reviewing} />
                           </div>
                           <div className="text-xs text-[var(--gs-muted)] truncate">
                             {entry.name}
@@ -326,12 +337,11 @@ export function HomeView({
                     onClick={(e) => onOpenLocalProject?.(item, e.currentTarget)}
                     className="gs-hover-lift group w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-[var(--gs-border)] bg-[var(--gs-card-bg)]/70 hover:bg-[var(--gs-card-bg)] hover:border-neutral-400/45 text-left cursor-pointer"
                   >
-                    <div className="w-8 h-8 rounded-lg bg-black/8 dark:bg-white/10 text-[var(--gs-text)] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
-                      <FileText className="w-4 h-4" />
-                    </div>
+                    <ProjectIcon reviewing={item.reviewing} />
                     <div className="min-w-0 flex-1">
-                      <div className="text-sm font-semibold text-[var(--gs-text)] truncate">
-                        {item.title || item.name}
+                      <div className="flex items-center gap-2 text-sm font-semibold text-[var(--gs-text)]">
+                        <span className="truncate">{item.title || item.name}</span>
+                        <RoleTag reviewing={item.reviewing} />
                       </div>
                       <div className="text-xs text-[var(--gs-muted)] truncate">
                         <span>{item.name}</span>
@@ -345,6 +355,16 @@ export function HomeView({
                 ))}
               </div>
             )}
+          </section>
+        )}
+
+        {reviews && (
+          <section className="gs-enter flex flex-col gap-3" style={{ animationDelay: '110ms' }}>
+            <div>
+              <h2 className="text-lg font-semibold text-[var(--gs-text)]">{REVIEW_DICT[lang].space}</h2>
+              <p className="mt-0.5 text-sm text-[var(--gs-muted)]">{REVIEW_DICT[lang].homeHint}</p>
+            </div>
+            {reviews}
           </section>
         )}
 

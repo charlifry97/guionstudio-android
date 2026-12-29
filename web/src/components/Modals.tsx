@@ -50,6 +50,7 @@ import {
   loadDictionary,
 } from '../lib/spellEngine';
 import { UI_LANGUAGES } from '../lib/i18n';
+import { RoleTag } from './ProjectRole';
 import { useI18n } from '../contexts/I18nContext';
 import { useHeroMotion } from '../lib/heroMotion';
 import { isPhone, isTablet } from '../lib/device';
@@ -64,7 +65,7 @@ import type {
   SpellLanguage,
 } from '../types/guion';
 
-function ModalFrame({
+export function ModalFrame({
   title,
   subtitle,
   onClose,
@@ -141,11 +142,11 @@ function ModalFrame({
   );
 }
 
-const inputCls =
+export const inputCls =
   'w-full h-9 px-3 rounded-lg bg-black/5 dark:bg-white/8 border border-[var(--gs-border)] text-sm text-[var(--gs-text)] placeholder:text-[var(--gs-muted)] focus:outline-none focus:ring-2 focus:ring-neutral-500/40 transition-shadow duration-200';
-const btnSecondary =
+export const btnSecondary =
   'gs-press h-9 px-4 rounded-lg border border-[var(--gs-border)] bg-black/5 dark:bg-white/8 text-xs font-medium text-[var(--gs-text)] hover:bg-black/10 dark:hover:bg-white/14 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:pointer-events-none';
-const btnPrimary =
+export const btnPrimary =
   'gs-press h-9 px-4 rounded-lg bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900 text-xs font-semibold hover:opacity-90 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:pointer-events-none shadow-sm hover:shadow';
 
 // ────────────────────────── Metadata ──────────────────────────
@@ -791,11 +792,14 @@ export function ExportPartialModal({
 
 export function ExportCompleteModal({
   project,
+  onSaveProject,
   onDone,
   onError,
   onClose,
 }: {
   project: GuionProjectFile;
+  /** Guarda el .guion en la Carpeta madre (app instalada) */
+  onSaveProject: () => Promise<void>;
   onDone: (fileName: string) => void;
   onError: (msg: string) => void;
   onClose: () => void;
@@ -811,7 +815,7 @@ export function ExportCompleteModal({
   const handleExport = async () => {
     setBusy(true);
     try {
-      const zipName = await exportCompletePackageZip(project, fmt);
+      const zipName = await exportCompletePackageZip(project, fmt, onSaveProject);
       onDone(zipName);
       onClose();
     } catch (err) {
@@ -1418,7 +1422,10 @@ export function RecoveryModal({
               className="rounded-xl bg-white/12 border border-white/20 backdrop-blur-sm p-3 flex items-center justify-between gap-3"
             >
               <div className="min-w-0">
-                <div className="text-sm font-semibold truncate">{entry.title || t.common.untitled}</div>
+                <div className="flex items-center gap-2 text-sm font-semibold">
+                  <span className="truncate">{entry.title || t.common.untitled}</span>
+                  <RoleTag onColor reviewing={entry.project.reviewing} />
+                </div>
                 <div className="text-xs text-white/75 tabular-nums truncate">
                   {entry.baseFile || t.modals.recovery.newDraft} · {formatTime(entry.savedAt)}
                 </div>

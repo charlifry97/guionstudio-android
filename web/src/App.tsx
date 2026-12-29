@@ -3,6 +3,32 @@ import { isAndroidApp } from './lib/androidBridge';
 import { MARKED_EXTS, marksToHighlights, readDocument } from './lib/importers';
 import { buildWorkspaceFile, sectionForPath, type Workspace } from './lib/exporters';
 import { isSmallChange } from './lib/similarity';
+import { createDocFromProject, createDocFromTemplate, makeId } from './lib/documents';
+import { rememberTitle, saveBackup, titlesOf } from './lib/backups';
+import { current, adopt, decide, decideAll, redoStory, undoMerge, undoStory, type Choice } from './lib/decisions';
+import { hashOf } from './lib/hash';
+import { loadIdentity } from './lib/lanBase';
+import { mergeProjects, sameProject, sameText, type MergeResult } from './lib/merge';
+import {
+  backupOriginal,
+  findLostCards,
+  currentTurn,
+  isLinked,
+  linkExisting,
+  isProjectPath,
+  joinOpened,
+  readProject,
+  knownRaw,
+  openProjects,
+  projectFileName,
+  recoverCards,
+  rememberProjectFile,
+  writeProjectFile,
+} from './lib/projectFile';
+import { hasUserWork } from './lib/sceneCards';
+// Aparte de la primera línea: es el punto de apoyo de los parches de Android y Apple
+import { foldersBridge } from './lib/folderBridge';
+import { MAX_UNDO, applyScriptEdit, redoScript, reorderScene, replaceMany, undoScript } from './lib/scriptEdits';
 import type { ExportFormat } from './types/guion';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { TopBar, type TopBarPopover } from './components/TopBar';
@@ -35,28 +61,29 @@ import {
   TemplatesModal,
   UnsavedChangesModal,
 } from './components/Modals';
-import { DEFAULT_HIGHLIGHT_CATEGORIES, PAPER_PRESETS } from './lib/constants';
+import { PAPER_PRESETS } from './lib/constants';
 import type { ScriptTemplate } from './lib/scriptTemplates';
+import { workFiles } from './lib/templateDocs';
 import {
-  adjustHighlightRangesForEdit,
   classify,
   extractCharacters,
   extractLocations,
   extractOutline,
   findOccurrence,
   mergeRanges,
-  moveOutlineSpans,
   renumberEdits,
-  remapRangesAfterSwap,
+  staleNumbers,
   safeFileStem,
 } from './lib/parser';
 import { exportStoryWord, triggerDownload } from './lib/exporters';
+import { modelList, rolesOf } from './lib/actants';
+import { charactersOf, cleanName, personAt, readCharacters, sceneAt } from './lib/characters';
+import { CharacterBox, type Anchor } from './components/CharacterBox';
+import { CharactersWorkspace, type PeopleView } from './components/CharactersWorkspace';
 import { loadDictionaries, setActiveLanguages } from './lib/spellEngine';
 import { I18nProvider } from './contexts/I18nContext';
 import { UI_DICT, UI_LANGUAGES } from './lib/i18n';
 import {
-  createEmptyStoryHistory,
-  createEmptyStorySections,
   loadCombinedPersonalWords,
   loadPaperPreset,
   loadPersonalDictionary,
@@ -87,16 +114,34 @@ import {
   saveZoom,
   serializeProject,
   upsertRecentProject,
+  hasWork,
 } from './lib/storage';
 import { applyStructureWidth } from './components/PanelResizer';
+import { BoardWorkspace } from './components/BoardWorkspace';
 import { ReferencesWorkspace } from './components/ReferencesWorkspace';
+import { BackupsDialog } from './components/BackupsDialog';
+import { MergeDialog, PendingBanner } from './components/MergeDialog';
 import { LanSyncDialog } from './components/LanSyncDialog';
 import { MotherFolder } from './components/MotherFolder';
+import { PackDialog, ReturnDialog, UnpackDialog } from './components/ReviewDialogs';
+import { ReviewActions } from './components/ReviewActions';
+import { WifiDialog, type ToSend } from './components/WifiDialog';
+import { dropReceived } from './lib/wifi';
+import { LinksDialog } from './components/LinkDialogs';
+import { CollaboratorDialog } from './components/CollaboratorDialog';
+import { collectReturns, loadLinks, markTaken, openedLink, rememberOpened, type OpenLink, type Returned } from './lib/mailbox';
+import { ReviewView } from './components/ReviewView';
+import { btnPrimary, btnSecondary } from './components/Modals';
+import { loadMyName } from './lib/collaborators';
+import { findSpot, readComments } from './lib/comments';
+import { REVIEW_DICT } from './lib/i18nReview';
+import { PACK_EXT, importReturn, openPack, readPack, reviewingOf, signReview, waitingOf, type ReturnPack, type SendPack } from './lib/review';
 
 // Ancho guardado del panel de estructura, antes del primer dibujo
 applyStructureWidth();
 import type {
   GuionProjectFile,
+  Decision,
   HighlightCategories,
   HighlightRange,
   LocalProjectSummary,
@@ -114,8 +159,6 @@ import type {
   ViewMode,
 } from './types/guion';
 
-const MAX_UNDO = 80;
-
 type ActiveModal =
   | { type: 'none' }
   | { type: 'metadata' }
@@ -130,77 +173,16 @@ type ActiveModal =
   | { type: 'unsaved'; docId: string; title: string }
   | { type: 'about' }
   | { type: 'update' }
+  | { type: 'backups'; titles: string[] }
+  | { type: 'merge'; docId: string }
   | { type: 'quit-unsaved' }
+  | { type: 'pack'; docId: string }
+  | { type: 'give-back'; docId: string }
+  | { type: 'unpack'; raw: string; link?: OpenLink; returned?: Returned; /** De los guardados al llegar por wifi */ received?: string }
+  | { type: 'links' }
+  | { type: 'collaborator' }
+  | { type: 'wifi'; me: string; sending: ToSend | null; join?: boolean }
   | { type: 'templates' };
-
-function makeId(prefix = 'doc'): string {
-  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-}
-
-function createDocFromProject(
-  project: GuionProjectFile,
-  opts: {
-    fileName?: string | null;
-    filePath?: string | null;
-    importedFrom?: string | null;
-    modified?: boolean;
-    autosaveId?: string;
-  } = {}
-): ProjectDocument {
-  const categories =
-    Object.keys(project.highlights.categories).length > 0
-      ? { ...project.highlights.categories }
-      : { ...DEFAULT_HIGHLIGHT_CATEGORIES };
-  const activeHighlight = Object.keys(categories)[0];
-  return {
-    id: makeId('doc'),
-    fileName: opts.fileName ?? null,
-    filePath: opts.filePath ?? null,
-    importedFrom: opts.importedFrom ?? null,
-    projectTitle: project.title ?? '',
-    metadata: { ...project.metadata },
-    content: project.content ?? '',
-    storySections: { ...createEmptyStorySections(), ...project.story_sections },
-    highlights: {
-      categories,
-      ranges: project.highlights.ranges.map((r) => ({ ...r })),
-    },
-    activeHighlight,
-    highlightFilter: null,
-    viewMode: 'script',
-    modified: opts.modified ?? false,
-    autosaveId: opts.autosaveId ?? makeId('rec'),
-    undoStack: [],
-    redoStack: [],
-    storyUndo: createEmptyStoryHistory(),
-    storyRedo: createEmptyStoryHistory(),
-    activeStorySection: 'Argumento',
-  };
-}
-
-function createDocFromTemplate(template: ScriptTemplate): ProjectDocument {
-  return createDocFromProject(
-    {
-      version: 2,
-      application: 'GuionStudio',
-      title: template.defaultTitle,
-      metadata: {
-        guionista: '',
-        version: '1.0',
-        fecha: new Date().toISOString().slice(0, 10),
-        productora: '',
-        'tipo de metraje': 'Largometraje',
-      },
-      content: template.content,
-      story_sections: { ...createEmptyStorySections(), ...template.storySections },
-      highlights: {
-        categories: { ...DEFAULT_HIGHLIGHT_CATEGORIES },
-        ranges: [],
-      },
-    },
-    { modified: false }
-  );
-}
 
 function eventMatchesAccel(e: KeyboardEvent, accel: string): boolean {
   const trimmed = accel.trim();
@@ -235,6 +217,10 @@ export default function App() {
   const [zoom, setZoom] = useState<number>(() => loadZoom());
   // Menú «Sincronización LAN» abierto desde el menú principal
   const [lanSyncOpen, setLanSyncOpen] = useState(false);
+  const openMerge = useCallback((docId: string) => {
+    setLanSyncOpen(false); // taparía la ventana de elegir
+    setModal({ type: 'merge', docId });
+  }, []);
   const [themePref, setThemePref] = useState<ThemePreference>(() => loadThemePreference());
   const [systemDark, setSystemDark] = useState<boolean>(() =>
     typeof window !== 'undefined'
@@ -243,6 +229,7 @@ export default function App() {
   );
   const [uiLang, setUiLang] = useState<UILanguage>(() => loadUILanguage());
   const t = UI_DICT[uiLang];
+  const rt = REVIEW_DICT[uiLang];
   const [shortcuts, setShortcuts] = useState<Record<string, string>>(() => loadShortcuts());
   const [spellEnabled, setSpellEnabled] = useState<boolean>(() => loadSpellEnabled());
   const [spellLang, setSpellLang] = useState<SpellLanguage>(() => loadSpellLanguage());
@@ -286,6 +273,8 @@ export default function App() {
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [openPopover, setOpenPopover] = useState<TopBarPopover>(null);
   const [modal, setModal] = useState<ActiveModal>({ type: 'none' });
+  const modalRef = useRef(modal);
+  modalRef.current = modal;
   const [savedCheck, setSavedCheck] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [envelopeLaunch, setEnvelopeLaunch] = useState<EnvelopeLaunch | null>(null);
@@ -293,6 +282,8 @@ export default function App() {
   const openSourceRef = useRef<EnvelopeOrigin | null>(null);
   const [localNative, setLocalNative] = useState(false);
   const [localDocsRoots, setLocalDocsRoots] = useState<string[]>([]);
+  /** Lo último leído o escrito en cada archivo abierto por su sitio */
+  const onDisk = useRef(new Map<string, string>());
   const [localProjects, setLocalProjects] = useState<LocalProjectSummary[]>([]);
 
   const [scriptJump, setScriptJump] = useState<{
@@ -310,6 +301,8 @@ export default function App() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  /** Título que tenía el documento cuyo título se está escribiendo: las carpetas esperan a que termine */
+  const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null);
   const savedTimerRef = useRef<number | null>(null);
 
   const activeDoc = useMemo(
@@ -331,6 +324,12 @@ export default function App() {
       locations: extractLocations(activeDoc.content, classified),
     };
   }, [activeDoc]);
+  // Al escribir se ofrecen también los personajes creados que aún no hablan
+  const names = useMemo(() => {
+    const stored = activeDoc ? Object.values(readCharacters(activeDoc)).map((c) => cleanName(c.name)) : [];
+    return stored.length ? [...new Set([...parsed.characters, ...stored])] : parsed.characters;
+  }, [activeDoc, parsed.characters]);
+  const peopleCount = useMemo(() => (activeDoc?.viewMode === 'story' ? charactersOf(activeDoc).length : 0), [activeDoc]);
 
   // Listen to OS dark mode changes
   useEffect(() => {
@@ -408,18 +407,14 @@ export default function App() {
     if (modifiedDocs.length === 0) return;
     const timer = window.setTimeout(() => {
       for (const doc of modifiedDocs) {
-        if (
-          !doc.content.trim() &&
-          !Object.values(doc.storySections).some((v) => v.trim().length > 0)
-        ) {
-          continue;
-        }
+        const project = serializeProject(doc);
+        if (!hasWork(project)) continue;
         saveRecoverySession({
           id: doc.autosaveId,
           title: doc.projectTitle || doc.fileName || t.common.untitled,
           savedAt: Date.now(),
           baseFile: doc.fileName ?? '',
-          project: serializeProject(doc),
+          project,
         });
       }
     }, 2000);
@@ -478,6 +473,14 @@ export default function App() {
     savedTimerRef.current = window.setTimeout(() => setSavedCheck(false), 1800);
   }, []);
 
+  // ── Personajes ──
+  /** El cuadro de un personaje, junto a donde se abrió */
+  const [person, setPerson] = useState<{ docId: string; id: string; anchor: Anchor | null; scene?: string } | null>(null);
+  /** El apartado «Personajes» de Historia, si está abierto */
+  const [people, setPeople] = useState<(PeopleView & { docId: string }) | null>(null);
+  /** De quién se miran las escenas en el Tablero */
+  const [boardFocus, setBoardFocus] = useState<{ docId: string; id: string } | null>(null);
+
   const updateDoc = useCallback((id: string, updater: (doc: ProjectDocument) => ProjectDocument) => {
     setDocs((prev) => prev.map((d) => (d.id === id ? updater(d) : d)));
   }, []);
@@ -515,6 +518,84 @@ export default function App() {
     setModal({ type: 'templates' });
   }, []);
 
+  // ── Revisión con otras personas ──
+  /** Proyecto propio que se está mirando con sus comentarios y propuestas */
+  const [reviewDoc, setReviewDoc] = useState<string | null>(null);
+  const [reviewJump, setReviewJump] = useState<{ start: number; token: number } | null>(null);
+  const [hiddenReview, setHiddenReview] = useState<Record<string, string>>({});
+  const openReview = useCallback((docId: string) => setReviewDoc(docId), []);
+  const others = useMemo(() => (activeDoc ? reviewingOf(activeDoc) : null), [activeDoc?.extra]); // eslint-disable-line react-hooks/exhaustive-deps
+  const inReview = Boolean(activeDoc && (others || reviewDoc === activeDoc.id));
+  const inReviewRef = useRef(false);
+  inReviewRef.current = inReview;
+  const waiting = useMemo(() => (activeDoc && !others ? waitingOf(activeDoc, loadMyName() || activeDoc.metadata.guionista) : null), [activeDoc?.extra, others]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const noted = useMemo(() => {
+    if (!activeDoc?.extra.comments || inReview) return undefined;
+    const spot = findSpot(activeDoc);
+    return new Set(Object.values(readComments(activeDoc)).flatMap((c) => (c.done ? [] : (spot(c)?.start ?? []))));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeDoc?.content, activeDoc?.cards, activeDoc?.extra, inReview]);
+
+  const startReview = (pack: SendPack, me: string) => {
+    setModal({ type: 'none' });
+    // El mismo paquete otra vez: se sigue donde se dejó
+    const open = docsRef.current.find((d) => reviewingOf(d)?.id === pack.id);
+    if (open) return setActiveTabId(open.id);
+    const saved = recents.find((e) => (e.project.reviewing as { id?: string } | undefined)?.id === pack.id);
+    if (saved) return handleOpenRecent(saved);
+    const doc = openPack(pack, me);
+    // Título aparte: ni su carpeta ni sus copias se confunden con las de un proyecto propio
+    const title = `${doc.projectTitle || t.common.untitled} (${pack.from || rt.someone})`;
+    setDocs((prev) => [...prev, { ...doc, projectTitle: title }]);
+    setActiveTabId(doc.id);
+  };
+  /** El proyecto de este equipo al que pertenece una devolución: abierto o en Recientes */
+  const findReturned = (pack: ReturnPack): ProjectDocument | null => {
+    const open = docsRef.current.find((d) => importReturn(d, pack));
+    if (open) return open;
+    const entry = recents.find((e) => importReturn(createDocFromProject(e.project), pack));
+    return entry ? createDocFromProject(entry.project) : null;
+  };
+  const bringReturn = (pack: ReturnPack) => {
+    setModal({ type: 'none' });
+    const place = (id: string) => {
+      updateDoc(id, (d) => importReturn(d, pack)?.doc ?? d);
+      setActiveTabId(id);
+      openReview(id);
+      notify(rt.incorporated(pack.me || rt.someone));
+    };
+    const open = docsRef.current.find((d) => importReturn(d, pack));
+    if (open) return place(open.id);
+    const entry = recents.find((e) => importReturn(createDocFromProject(e.project), pack));
+    if (!entry) return;
+    handleOpenRecent(entry);
+    window.setTimeout(() => {
+      const doc = docsRef.current.find((d) => importReturn(d, pack));
+      if (doc) place(doc.id);
+    }, 0);
+  };
+
+  // Al abrir el programa se mira si ha vuelto alguna revisión; sin enlaces enviados no se usa internet
+  useEffect(() => {
+    if (!loadLinks().length) return;
+    const timer = window.setTimeout(() => {
+      void collectReturns().then(({ found: [first] }) => {
+        if (!first) return;
+        const link = loadLinks().find((l) => l.id === first.link);
+        const pack = readPack(first.raw);
+        notify(rt.link.found((pack && 'me' in pack && pack.me) || link?.to || rt.someone, link?.title ?? ''), {
+          actionLabel: rt.see,
+          onAction: () => setModal({ type: 'unpack', raw: first.raw, returned: first }),
+          duration: 20000,
+        });
+      });
+    }, 3000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const fillFolderRef = useRef<(doc: ProjectDocument) => Promise<void>>(async () => {});
   const handleCreateFromTemplate = useCallback(
     (template: ScriptTemplate, sourceEl?: HTMLElement | null) => {
       const copy = t.modals.templates.items[template.id];
@@ -532,6 +613,7 @@ export default function App() {
       setDocs((prev) => [...prev, doc]);
       setActiveTabId(doc.id);
       notify(t.toasts.templateOpened(copy.name, template.storyExample || undefined));
+      if (doc.content) void fillFolderRef.current(doc);
     },
     [launchEnvelope, notify, t.modals.templates.items, t.toasts.templateOpened]
   );
@@ -546,12 +628,49 @@ export default function App() {
     [t.home.openProject]
   );
 
-  const handleFileChosen = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      e.target.value = '';
-      if (!file) {
+  /** Abre una copia como proyecto aparte: sin archivo ni identificador, guardarla nunca pisa el otro */
+  const openAsCopy = useCallback(
+    (project: GuionProjectFile) => {
+      const title = t.backups.copyTitle(project.title || t.common.untitled);
+      const doc = createDocFromProject({ ...project, project_id: undefined, title });
+      setDocs((prev) => [...prev, doc]);
+      setActiveTabId(doc.id);
+    },
+    [t]
+  );
+
+  /** Si el proyecto ya está abierto va a su pestaña: dos pestañas del mismo se pisarían al guardar */
+  const showIfOpen = useCallback(
+    (project: GuionProjectFile, raw: string): boolean => {
+      const open = docsRef.current.find((d) =>
+        project.project_id ? d.projectId === project.project_id : d.original === raw
+      );
+      if (!open) return false;
+      setActiveTabId(open.id);
+      const name = open.projectTitle || t.common.untitled;
+      const same =
+        !project.project_id ||
+        raw === knownRaw(open.projectId, open.projectTitle) ||
+        raw === JSON.stringify(serializeProject(open), null, 2);
+      if (same) notify(t.toasts.alreadyOpen(name));
+      else
+        notify(t.toasts.alreadyOpenOther(name), {
+          actionLabel: t.toasts.openAsCopy,
+          onAction: () => openAsCopy(project),
+          duration: 12000,
+        });
+      return true;
+    },
+    [notify, openAsCopy, t]
+  );
+
+  const openFile = useCallback(
+    async (file: File) => {
+      // Un paquete para revisar se reconoce por lo que lleva dentro: el correo puede cambiarle el nombre
+      const text = await file.text().catch(() => '');
+      if (file.name.toLowerCase().endsWith(`.${PACK_EXT}`) || readPack(text)) {
         openSourceRef.current = null;
+        setModal({ type: 'unpack', raw: text });
         return;
       }
 
@@ -583,6 +702,11 @@ export default function App() {
       try {
         const raw = await file.text();
         const { project, isProject, notice } = parseImportedFile(raw, file.name);
+        if (isProject && showIfOpen(project, raw)) {
+          setEnvelopeLaunch(null);
+          setWorkspaceVeiled(false);
+          return;
+        }
         if (!project.title) {
           project.title = fallbackTitle;
         }
@@ -590,6 +714,7 @@ export default function App() {
           fileName: isProject ? file.name : null,
           importedFrom: isProject ? null : file.name,
           modified: false,
+          raw: isProject ? raw : null,
         });
         setDocs((prev) => [...prev, doc]);
         setActiveTabId(doc.id);
@@ -628,8 +753,35 @@ export default function App() {
         notify(t.toasts.readFileFailed);
       }
     },
-    [docs, launchEnvelope, notify, t.toasts.alreadyOpen, t.toasts.readFileFailed]
+    [docs, launchEnvelope, notify, showIfOpen, t.toasts.alreadyOpen, t.toasts.readFileFailed]
   );
+  const handleFileChosen = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) void openFile(file);
+    else openSourceRef.current = null;
+  };
+
+  // Un paquete también se puede arrastrar hasta la ventana
+  useEffect(() => {
+    const isFile = (e: DragEvent) => Boolean(e.dataTransfer?.types.includes('Files'));
+    const over = (e: DragEvent) => {
+      if (isFile(e) && !(e.target as Element | null)?.closest?.('[data-drop]')) e.preventDefault();
+    };
+    const drop = (e: DragEvent) => {
+      const file = [...(e.dataTransfer?.files ?? [])].find((f) => f.name.toLowerCase().endsWith(`.${PACK_EXT}`));
+      if (e.defaultPrevented || !isFile(e)) return;
+      // Sin esto, soltar cualquier archivo cambiaría la página del programa por ese archivo
+      e.preventDefault();
+      if (file) void openFile(file);
+    };
+    window.addEventListener('dragover', over);
+    window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('drop', drop);
+    };
+  }, [openFile]);
 
   const handleOpenLocalProject = useCallback(
     async (item: LocalProjectSummary, sourceEl?: HTMLElement | null) => {
@@ -666,6 +818,11 @@ export default function App() {
           raw: string;
         };
         const { project, isProject, notice } = parseImportedFile(payload.raw, payload.name);
+        if (isProject && showIfOpen(project, payload.raw)) {
+          setEnvelopeLaunch(null);
+          setWorkspaceVeiled(false);
+          return;
+        }
         if (!project.title) {
           project.title = payload.name.replace(/\.[^.]+$/, '');
         }
@@ -674,7 +831,11 @@ export default function App() {
           filePath: isProject || payload.name.toLowerCase().endsWith('.fountain') ? payload.path : null,
           importedFrom: isProject ? null : payload.name,
           modified: false,
+          raw: isProject ? payload.raw : null,
         });
+        if (isProject && isProjectPath(payload.path, doc.projectTitle))
+          rememberProjectFile(doc.projectId, doc.projectTitle, payload.raw, true);
+        onDisk.current.set(payload.path, payload.raw);
         setDocs((prev) => [...prev, doc]);
         setActiveTabId(doc.id);
 
@@ -713,9 +874,13 @@ export default function App() {
         notify(t.toasts.readFileFailed);
       }
     },
-    [docs, launchEnvelope, notify, t.toasts.alreadyOpen, t.toasts.readFileFailed]
+    [docs, launchEnvelope, notify, showIfOpen, t.toasts.alreadyOpen, t.toasts.readFileFailed]
   );
 
+  /** Abiertos desde Recientes: su archivo de la Carpeta madre puede tener algo más nuevo */
+  const fromRecents = useRef(new Set<string>());
+  const recovered = useRef(new Set<string>());
+  const joinFolderRef = useRef<() => Promise<void>>(async () => undefined);
   const handleOpenRecent = useCallback(
     (entry: RecentProjectEntry, sourceEl?: HTMLElement | null) => {
       const origin = captureEnvelopeOrigin(sourceEl, entry.title || entry.name);
@@ -735,10 +900,12 @@ export default function App() {
         setActiveTabId(existing.id);
         return;
       }
+      if (showIfOpen(entry.project, JSON.stringify(entry.project, null, 2))) return;
       const doc = createDocFromProject(entry.project, {
         fileName: entry.name || null,
         filePath: entry.filePath ?? null,
         modified: false,
+        raw: JSON.stringify(entry.project, null, 2),
       });
       launchEnvelope({
         origin,
@@ -746,10 +913,13 @@ export default function App() {
         content: doc.content,
         ready: true,
       });
+      if (entry.filePath) onDisk.current.set(entry.filePath, JSON.stringify(entry.project, null, 2));
       setDocs((prev) => [...prev, doc]);
       setActiveTabId(doc.id);
+      fromRecents.current.add(doc.id);
+      void joinFolderRef.current();
     },
-    [docs, launchEnvelope]
+    [docs, launchEnvelope, showIfOpen]
   );
 
   const handleRemoveRecent = useCallback(
@@ -771,31 +941,110 @@ export default function App() {
     [selectedRecentId, notify, t.toasts.removedRecent, t.common.undo]
   );
 
+  // Avisos que podrían repetirse en cada revisión: el mismo, como mucho cada 10 minutos
+  const warned = useRef<Record<string, number>>({});
+  const mayWarn = (key: string, minutes = 10) => {
+    if (Date.now() - (warned.current[key] ?? 0) < minutes * 60 * 1000) return false;
+    warned.current[key] = Date.now();
+    return true;
+  };
+
+  /** Copia del proyecto tal como estaba antes de la 4.0. Si no se puede hacer, se avisa y se sigue */
+  const keepOriginal = useCallback(
+    async (doc: ProjectDocument) => {
+      if (doc.original === null) return;
+      try {
+        await backupOriginal(doc.projectTitle, doc.original);
+        updateDoc(doc.id, (d) => ({ ...d, original: null }));
+      } catch (e) {
+        const reason = e instanceof Error ? e.message : String(e);
+        if (mayWarn(`${doc.id}:original`)) notify(t.toasts.backupFailed(reason), { duration: 7000 });
+      }
+    },
+    [updateDoc, notify, t.toasts]
+  );
+
+  // Proyectos en los que se ha elegido seguir sin las fichas que había
+  const withoutCards = useRef(new Set<string>());
+  const askLostCards = useCallback(
+    (docId: string, previous: GuionProjectFile, message: string) => {
+      const stillOpen = () => docsRef.current.some((d) => d.id === docId);
+      notify(message, {
+        actionLabel: t.toasts.cardsRecover,
+        onAction: () => {
+          if (!stillOpen()) return;
+          updateDoc(docId, (d) => recoverCards(d, previous));
+          notify(t.toasts.cardsRecovered);
+        },
+        secondaryLabel: t.toasts.cardsWithout,
+        onSecondary: () => void withoutCards.current.add(docId),
+        duration: 30000,
+      });
+    },
+    [updateDoc, notify, t.toasts]
+  );
+
+  // Un proyecto sin identificador lo ha guardado una versión anterior: pudo perder sus fichas
+  const cardsChecked = useRef(new Set<string>());
+  useEffect(() => {
+    for (const doc of docs) {
+      if (doc.original === null || cardsChecked.current.has(doc.id)) continue;
+      cardsChecked.current.add(doc.id);
+      findLostCards(serializeProject(doc), doc.projectTitle)
+        .then((previous) => previous && askLostCards(doc.id, previous, t.toasts.cardsLost))
+        .catch((e) => console.info('No se pudieron mirar las copias:', e));
+    }
+  }, [docs, askLostCards, t.toasts]);
+
+  const adoptMergeRef = useRef<(docId: string, sent: GuionProjectFile, result: MergeResult & { turn: number }) => Promise<void>>(async () => undefined);
+  const saveProjectFileRef = useRef<(doc: ProjectDocument) => Promise<boolean>>(async () => false);
   const handleSaveDoc = useCallback(
     async (doc: ProjectDocument, forceRename = false) => {
+      await keepOriginal(doc);
       const stem =
         safeFileStem(doc.projectTitle) ||
         safeFileStem((doc.fileName ?? '').replace(/\.[^.]+$/, '')) ||
         'proyecto';
       const targetName =
         forceRename || !doc.fileName ? `${stem}.guion` : doc.fileName;
-      const project = serializeProject(doc);
-      const jsonContent = JSON.stringify(project, null, 2);
+      let project = serializeProject(doc);
+      let jsonContent = JSON.stringify(project, null, 2);
 
       let savedDirectly = false;
       if (localNative && doc.filePath && !forceRename) {
         try {
-          const res = await fetch('/api/local/save', {
+          const { filePath } = doc;
+          // El de la Carpeta madre lleva su propia cuenta de lo que ha llegado: que lo guarde él
+          const handled = isProjectPath(filePath, doc.projectTitle) && (await saveProjectFileRef.current(doc));
+          // Otro programa (Dropbox, otro equipo) ha podido cambiarlo desde que se abrió
+          const reply = await fetch(`/api/local/file?path=${encodeURIComponent(filePath)}`, { cache: 'no-store' });
+          const disk = reply.ok ? ((await reply.json()) as { raw: string }).raw : null;
+          const written = disk !== null && handled && disk === knownRaw(doc.projectId, doc.projectTitle) ? readProject(disk, targetName) : null;
+          if (written) project = written;
+          const joined = disk === null || written ? null : joinOpened(onDisk.current.get(filePath), disk, project, targetName);
+          // Ahora hay otra cosa en ese archivo: se pregunta dónde guardar, sin pisarla
+          if (joined === 'other') throw new Error('other');
+          if (joined && disk !== null) {
+            await saveBackup(project.title, { kind: 'mezcla', from: loadIdentity().device || 'Este equipo', project }).catch((e) => console.info('Sin copia de la mezcla:', e));
+            await adoptMergeRef.current(doc.id, project, { ...joined, turn: doc.mergeTurn ?? 0 });
+            project = joined.project;
+            jsonContent = JSON.stringify(project, null, 2);
+          }
+          const res = written ? { ok: true } : await fetch('/api/local/save', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ path: doc.filePath, content: jsonContent }),
+            body: JSON.stringify({ path: filePath, content: jsonContent }),
           });
           if (res.ok) {
             savedDirectly = true;
+            onDisk.current.set(filePath, written ? disk! : jsonContent);
+            if (!written && isProjectPath(filePath, doc.projectTitle))
+              rememberProjectFile(doc.projectId, doc.projectTitle, jsonContent);
             void scanLocalFiles();
           }
-        } catch {
+        } catch (e) {
           savedDirectly = false;
+          if (e instanceof Error && e.message === 'other') notify(t.toasts.fileChanged(targetName), { duration: 12000 });
         }
       }
 
@@ -818,23 +1067,26 @@ export default function App() {
       updateDoc(doc.id, (prev) => ({
         ...prev,
         fileName: targetName,
-        modified: false,
+        // Se ha podido seguir escribiendo mientras se guardaba
+        modified: !sameProject(serializeProject(prev), project),
       }));
       flashSavedCheck();
       notify(t.toasts.savedAs(targetName));
       // false: hizo falta el diálogo de guardar (no se debe cerrar el programa a mitad)
       return savedDirectly;
     },
-    [localNative, scanLocalFiles, updateDoc, flashSavedCheck, notify, t.toasts.savedAs]
+    [localNative, scanLocalFiles, updateDoc, flashSavedCheck, notify, keepOriginal, t.toasts]
   );
 
   // Revisión de la Carpeta madre (definida más abajo): se hace al momento antes de cerrar
-  const checkFolderFilesRef = useRef<(only?: ProjectDocument) => void>(() => {});
+  const checkFolderFilesRef = useRef<(only?: ProjectDocument, opts?: { closing?: boolean; keepModified?: boolean }) => void>(
+    () => {}
+  );
   const actuallyCloseDoc = useCallback(
-    (id: string) => {
+    (id: string, discard = false) => {
       const target = docs.find((d) => d.id === id);
       if (target) {
-        checkFolderFilesRef.current(target);
+        checkFolderFilesRef.current(target, { closing: true, keepModified: !discard });
         removeRecoverySession(target.autosaveId);
         setRecoveryEntries((prev) => prev.filter((e) => e.id !== target.autosaveId));
       }
@@ -871,62 +1123,17 @@ export default function App() {
   const handleChangeScriptText = useCallback(
     (nextText: string, pushUndo = true) => {
       if (!activeDoc) return;
-      updateDoc(activeDoc.id, (doc) => {
-        if (nextText === doc.content) return doc;
-        const adjustedRanges = adjustHighlightRangesForEdit(
-          doc.highlights.ranges,
-          doc.content,
-          nextText
-        );
-        return {
-          ...doc,
-          content: nextText,
-          highlights: { ...doc.highlights, ranges: adjustedRanges },
-          modified: true,
-          undoStack: pushUndo ? [...doc.undoStack.slice(-(MAX_UNDO - 1)), doc.content] : doc.undoStack,
-          redoStack: pushUndo ? [] : doc.redoStack,
-        };
-      });
+      updateDoc(activeDoc.id, (doc) => applyScriptEdit(doc, nextText, { pushUndo }));
     },
     [activeDoc, updateDoc]
   );
 
   const handleUndoScript = useCallback(() => {
-    if (!activeDoc || activeDoc.undoStack.length === 0) return;
-    updateDoc(activeDoc.id, (doc) => {
-      if (doc.undoStack.length === 0) return doc;
-      const previous = doc.undoStack[doc.undoStack.length - 1];
-      return {
-        ...doc,
-        content: previous,
-        highlights: {
-          ...doc.highlights,
-          ranges: adjustHighlightRangesForEdit(doc.highlights.ranges, doc.content, previous),
-        },
-        undoStack: doc.undoStack.slice(0, -1),
-        redoStack: [...doc.redoStack.slice(-(MAX_UNDO - 1)), doc.content],
-        modified: true,
-      };
-    });
+    if (activeDoc) updateDoc(activeDoc.id, undoScript);
   }, [activeDoc, updateDoc]);
 
   const handleRedoScript = useCallback(() => {
-    if (!activeDoc || activeDoc.redoStack.length === 0) return;
-    updateDoc(activeDoc.id, (doc) => {
-      if (doc.redoStack.length === 0) return doc;
-      const nextText = doc.redoStack[doc.redoStack.length - 1];
-      return {
-        ...doc,
-        content: nextText,
-        highlights: {
-          ...doc.highlights,
-          ranges: adjustHighlightRangesForEdit(doc.highlights.ranges, doc.content, nextText),
-        },
-        redoStack: doc.redoStack.slice(0, -1),
-        undoStack: [...doc.undoStack.slice(-(MAX_UNDO - 1)), doc.content],
-        modified: true,
-      };
-    });
+    if (activeDoc) updateDoc(activeDoc.id, redoScript);
   }, [activeDoc, updateDoc]);
 
   const handleChangeStoryText = useCallback(
@@ -976,7 +1183,7 @@ export default function App() {
     async (
       doc: ProjectDocument,
       section: Workspace,
-      opts: { update: boolean; quiet?: boolean; text?: string; rebase?: boolean }
+      opts: { update: boolean; quiet?: boolean; text?: string; rebase?: boolean; force?: boolean; silent?: boolean }
     ) => {
       const current = syncedRef.current[doc.id]?.[section];
       const file = current?.path.split('/').pop() ?? '';
@@ -1011,8 +1218,27 @@ export default function App() {
             });
           } catch (e) {
             // Cambió fuera (otra app, la sincronización) o ya no existe: versión nueva
-            changedOutside = true;
-            console.info('No se actualiza el archivo:', e);
+            const disk = await folderRequest(doc.projectTitle, 'read', { path: current.path }).catch(() => null);
+            if (disk) {
+              const { text: theirs } = await readDocument(fromBase64(disk.data ?? ''), file, section === 'Guion' ? 'script' : 'story', disk.text);
+              if (opts.force || sameText(theirs, current.text) || sameText(theirs, text)) {
+                // Solo ha cambiado la fecha, o ya se ha decidido: se escribe encima
+                reply = await folderRequest(doc.projectTitle, 'overwrite', { path: current.path, data, mtime: String(disk.mtime ?? 0) });
+              } else {
+                const key = JSON.stringify([section, current.path]);
+                const decision: Decision = {
+                  id: hashOf(key + theirs),
+                  kind: 'file',
+                  key,
+                  label: file,
+                  a: { from: loadIdentity().device || 'Este equipo', at: Date.now(), text },
+                  b: { from: 'Otro programa', at: disk.mtime ?? 0, text: theirs },
+                };
+                updateDoc(doc.id, (d) => ({ ...d, pending: [...d.pending.filter((p) => p.key !== key), decision] }));
+                return true;
+              }
+            } else changedOutside = true;
+            console.info('El archivo había cambiado:', e);
           }
         }
         const updated = Boolean(reply);
@@ -1027,7 +1253,7 @@ export default function App() {
           if (!updated || opts.rebase || !versionSessions.current[id]) versionSessions.current[id] = { base: text };
         }
         window.dispatchEvent(new Event('gs-refresh'));
-        if (!opts.quiet || !updated) {
+        if (!opts.silent && (!opts.quiet || !updated)) {
           notify(
             updated
               ? `Actualizado: ${path}`
@@ -1042,7 +1268,7 @@ export default function App() {
         return false;
       }
     },
-    [notify]
+    [notify, updateDoc]
   );
 
   /** Texto del archivo de partida de un elemento */
@@ -1091,19 +1317,183 @@ export default function App() {
   // archivo hasta la respuesta; si no se contesta, vuelve a preguntar a los 10 minutos).
   const docsRef = useRef(docs);
   docsRef.current = docs;
+
+  // Mientras el teclado compone una letra (acentos, sugerencias) no se cambia el texto por debajo
+  const composing = useRef(false);
+  useEffect(() => {
+    const set = (e: Event) => void (composing.current = e.type === 'compositionstart');
+    window.addEventListener('compositionstart', set, true);
+    window.addEventListener('compositionend', set, true);
+    return () => {
+      window.removeEventListener('compositionstart', set, true);
+      window.removeEventListener('compositionend', set, true);
+    };
+  }, []);
+
+  /** Ha llegado otra versión del proyecto: entra en el documento abierto, con lo escrito mientras tanto */
+  const adoptMerge = useCallback(
+    async (docId: string, sent: GuionProjectFile, result: MergeResult & { turn: number }) => {
+      while (composing.current) await new Promise((resolve) => window.setTimeout(resolve, 200));
+      const doc = docsRef.current.find((d) => d.id === docId);
+      if (!doc) return;
+      const join = (d: ProjectDocument): ProjectDocument => {
+        const now = serializeProject(d);
+        const project = sameProject(now, sent)
+          ? result.project
+          : mergeProjects(sent, now, result.project, {
+              a: { from: loadIdentity().device || 'Este equipo', at: Date.now() },
+              b: { from: 'Carpeta madre', at: Date.now() },
+            }).project;
+        // Si se abrió desde ese mismo archivo, ya está guardado
+        const saved = !d.modified && Boolean(d.filePath && isProjectPath(d.filePath, d.projectTitle));
+        return { ...adopt(d, project), modified: !saved, mergeTurn: Math.max(d.mergeTurn ?? 0, result.turn) };
+      };
+      updateDoc(docId, join);
+      // Ya está en su archivo: que Recientes no se quede con lo de antes
+      const joined = join(doc);
+      if (!joined.modified)
+        setRecents((prev) => {
+          const entry = prev.find((r) => r.project.project_id === joined.projectId);
+          return entry ? upsertRecentProject({ ...entry, updatedAt: Date.now(), project: serializeProject(joined) }) : prev;
+        });
+      // Lo que llega no cuenta como «has cambiado bastante»: los archivos abiertos se ponen al día
+      for (const key of Object.keys(syncedRef.current[docId] ?? {}))
+        versionSessions.current[`${docId}:${key}`] = { base: workspaceText(join(doc), key as Workspace) };
+      const { last_merge: last } = result.project;
+      const fresh = last && JSON.stringify(last) !== JSON.stringify(sent.last_merge);
+      const me = loadIdentity().device || 'Este equipo';
+      const who = (fresh ? [last.a.from, last.b.from] : ['Carpeta madre']).filter((x) => x !== me);
+      const from = who.map((x) => (x === 'Carpeta madre' ? t.merge.folder : x)).join(', ');
+      const left = result.project.pending?.length ?? 0;
+      const after = result.project;
+      const undo = () => {
+        const now = docsRef.current.find((d) => d.id === docId);
+        if (!now) return;
+        if (sameProject(serializeProject(now), after)) {
+          updateDoc(docId, (d) => undoMerge(d, sent));
+          notify(t.merge.undone);
+        } else {
+          notify(t.merge.cannotUndo, {
+            actionLabel: t.toasts.seeBackups,
+            onAction: () => setModal({ type: 'backups', titles: titlesOf(now.projectId, now.projectTitle) }),
+            duration: 9000,
+          });
+        }
+      };
+      notify([t.merge.joined(from || t.merge.folder), left ? t.merge.left(left) : ''].filter(Boolean).join(' '), {
+        ...(left
+          ? {
+              actionLabel: t.merge.decide,
+              onAction: () => openMerge(docId),
+              secondaryLabel: t.common.undo,
+              onSecondary: undo,
+            }
+          : { actionLabel: t.common.undo, onAction: undo }),
+        duration: 15000,
+      });
+    },
+    [updateDoc, notify, t]
+  );
+
+  // El proyecto completo, con sus fichas, en la raíz de la Carpeta madre. A diferencia de
+  // los archivos de arriba es siempre el mismo: ni pregunta ni crea versiones.
+  /** Mezcla del archivo que ya tiene este documento: al abrirlo, la que haya */
+  const firstTurn = useRef(new Map<string, number>());
+  const turnOf = (doc: ProjectDocument): number => {
+    if (doc.mergeTurn !== undefined) return doc.mergeTurn;
+    if (!firstTurn.current.has(doc.id)) firstTurn.current.set(doc.id, currentTurn(doc.projectId));
+    return firstTurn.current.get(doc.id)!;
+  };
+  adoptMergeRef.current = adoptMerge;
+  const saveProjectFile = useCallback(
+    async (doc: ProjectDocument, closing = false): Promise<boolean> => {
+      if (!foldersBridge()) return false;
+      await keepOriginal(doc);
+      try {
+        const result = await writeProjectFile(serializeProject(doc), {
+          unidentified: doc.unidentified,
+          turn: turnOf(doc),
+          // Al cerrar ya no se puede preguntar: se guarda, y las fichas de antes quedan en su copia
+          withoutCards: closing || withoutCards.current.has(doc.id),
+        });
+        if (result.state === 'lost-cards') {
+          if (mayWarn(`${doc.id}:cards`, 3)) askLostCards(doc.id, result.previous, t.toasts.cardsLostOnSave);
+          return false;
+        }
+        if (result.state === 'merged') {
+          await adoptMerge(doc.id, serializeProject(doc), result);
+          return true;
+        }
+        if (result.created) window.dispatchEvent(new Event('gs-refresh'));
+        if (result.replaced) {
+          notify(t.toasts.projectReplaced, {
+            actionLabel: t.toasts.seeBackups,
+            onAction: () => setModal({ type: 'backups', titles: titlesOf(doc.projectId, doc.projectTitle) }),
+            duration: 12000,
+          });
+        }
+        return true;
+      } catch (e) {
+        const reason = e instanceof Error ? e.message : String(e);
+        if (mayWarn(`${doc.id}:${reason}`)) notify(t.toasts.projectFileFailed(reason), { duration: 7000 });
+        return false;
+      }
+    },
+    [keepOriginal, askLostCards, adoptMerge, notify, t.toasts]
+  );
+  saveProjectFileRef.current = saveProjectFile;
+
+  /** Una plantilla deja sus documentos en la Carpeta madre, solo si allí no hay todavía ninguno */
+  fillFolderRef.current = async (doc) => {
+    if (!foldersBridge()) return;
+    try {
+      const { entries } = await folderRequest(doc.projectTitle, 'list');
+      if (entries.some((e) => !e.dir)) return;
+      for (const { folder, name, bytes } of await workFiles(doc))
+        await folderRequest(doc.projectTitle, 'save', { folder, name, data: toBase64(bytes) });
+      for (const section of ['Guion', 'Argumento', 'Sinopsis', 'Storyline', 'Logline'] as const)
+        await writeWorkspace(doc, section, { update: false, silent: true });
+      await saveProjectFile(doc);
+    } catch (e) {
+      notify(t.toasts.projectFileFailed(e instanceof Error ? e.message : String(e)), { duration: 7000 });
+    }
+  };
+
+  /** Se ha elegido cerrar el programa sin guardar */
+  const leaving = useRef(false);
+  /** Lo que se está escribiendo: al cerrar el programa se espera a que termine */
+  const writing = useRef(new Set<Promise<unknown>>());
+  const track = (job: Promise<unknown>) => {
+    writing.current.add(job);
+    void job.finally(() => writing.current.delete(job));
+  };
   const checkFolderFiles = useCallback(
-    (only?: ProjectDocument) => {
+    (only?: ProjectDocument, { closing = false, keepModified = true } = {}) => {
+      if (leaving.current) return;
       const now = Date.now();
+      // Mientras se pregunta si guardar, o a medio escribir el título, el proyecto espera
+      const waiting =
+        !closing &&
+        (modalRef.current.type === 'unsaved' ||
+          modalRef.current.type === 'quit-unsaved' ||
+          (titleInputRef.current !== null && document.activeElement === titleInputRef.current));
       for (const doc of only ? [only] : docsRef.current) {
+        // Quien no usa la Carpeta madre no se encuentra carpetas nuevas
+        const inFolder = Object.values(syncedRef.current[doc.id] ?? {}).some(Boolean);
+        if (reviewingOf(doc)) continue;
+        if (!waiting && (keepModified || !doc.modified) && (inFolder || isLinked(doc.projectId)))
+          track(saveProjectFile(doc, closing));
         for (const [key, current] of Object.entries(syncedRef.current[doc.id] ?? {})) {
           const section = key as Workspace;
           if (!current) continue;
           const text = workspaceText(doc, section);
           if (text === current.text) continue;
+          // Está por decidir con qué versión del archivo se queda
+          if (doc.pending.some((p) => p.kind === 'file' && p.key === JSON.stringify([section, current.path]))) continue;
           const id = `${doc.id}:${section}`;
           const session = (versionSessions.current[id] ??= { base: current.text });
           if (isSmallChange(session.base, text)) {
-            void writeWorkspace(doc, section, { update: true, quiet: true });
+            track(writeWorkspace(doc, section, { update: true, quiet: true }));
             continue;
           }
           if (session.askedAt && now - session.askedAt < 10 * 60 * 1000) continue;
@@ -1111,9 +1501,16 @@ export default function App() {
         }
       }
     },
-    [writeWorkspace, askVersion]
+    [writeWorkspace, askVersion, saveProjectFile]
   );
   checkFolderFilesRef.current = checkFolderFiles;
+
+  /** Espera a lo que se esté escribiendo, pero menos de lo que espera el lanzador (4 s) */
+  const written = () =>
+    Promise.race([
+      Promise.allSettled([...writing.current]),
+      new Promise((resolve) => window.setTimeout(resolve, 2500)),
+    ]);
 
   // Cerrar el programa: si hay cambios sin guardar, se pregunta antes (el lanzador espera)
   const goodbye = () => {
@@ -1124,9 +1521,10 @@ export default function App() {
   useEffect(() => {
     const w = window as unknown as { gsRequestClose?: () => void };
     w.gsRequestClose = () => {
-      checkFolderFilesRef.current();
+      // Lo que tiene cambios sin guardar espera a la respuesta
+      checkFolderFilesRef.current(undefined, { closing: true, keepModified: false });
       if (!docsRef.current.some((d) => d.modified)) {
-        goodbye();
+        void written().then(goodbye);
         return;
       }
       postToLauncher('close-hold');
@@ -1150,6 +1548,30 @@ export default function App() {
     };
   }, [checkFolderFiles]);
 
+  useEffect(() => {
+    // La sincronización ha escrito en la Carpeta madre: entra en lo que está abierto
+    joinFolderRef.current = async () => {
+      if (!foldersBridge()) return;
+      // Espera a que el documento recién abierto esté en la lista
+      await new Promise((resolve) => window.setTimeout(resolve, 0));
+      for (const id of fromRecents.current) {
+        const doc = docsRef.current.find((d) => d.id === id);
+        if (!doc || reviewingOf(doc) || doc.unidentified || isLinked(doc.projectId)) continue;
+        if (await linkExisting(serializeProject(doc), { newer: recovered.current.has(id) })) checkFolderFilesRef.current(docsRef.current.find((d) => d.id === id));
+      }
+    };
+    const arrived = () => {
+      checkFolderFiles();
+      void joinFolderRef.current();
+    };
+    window.addEventListener('gs-synced', arrived);
+    openProjects.flush = async () => {
+      checkFolderFilesRef.current();
+      await Promise.allSettled([...writing.current]);
+    };
+    return () => window.removeEventListener('gs-synced', arrived);
+  }, [checkFolderFiles]);
+
   // Un doble clic no abre el mismo archivo dos veces a la vez
   const openingFile = useRef<string | null>(null);
   const openFolderFile = useCallback(
@@ -1162,8 +1584,13 @@ export default function App() {
         const reply = await folderRequest(doc.projectTitle, 'read', { path });
         const bytes = fromBase64(reply.data ?? '');
         if (name.toLowerCase().endsWith('.guion')) {
-          const { project } = parseImportedFile(new TextDecoder().decode(bytes), name);
-          const opened = createDocFromProject(project, { importedFrom: name });
+          const raw = new TextDecoder().decode(bytes);
+          const { project } = parseImportedFile(raw, name);
+          if (showIfOpen(project, raw)) return;
+          const opened = createDocFromProject(project, { importedFrom: name, raw });
+          // Es el proyecto de esta Carpeta madre: se seguirá guardando en él
+          if (opened.projectTitle === doc.projectTitle && path === projectFileName(doc.projectTitle))
+            rememberProjectFile(opened.projectId, opened.projectTitle, raw, true);
           setDocs((prev) => [...prev, opened]);
           setActiveTabId(opened.id);
           return;
@@ -1186,21 +1613,21 @@ export default function App() {
             offerKeep = true;
           }
         }
+        const current = docsRef.current.find((d) => d.id === doc.id) ?? doc;
+        if (section === 'Guion' && text !== current.content && hasUserWork(current.cards)) {
+          await saveBackup(current.projectTitle, { kind: 'version', from: '', project: serializeProject(current) }).catch(
+            (e) => notify(t.toasts.backupFailed(e instanceof Error ? e.message : String(e)), { duration: 7000 })
+          );
+        }
+        if (section !== 'Guion') setPeople(null);
         updateDoc(doc.id, (d) => {
           if (section === 'Guion') {
-            const changed = text !== d.content || carriesMarks;
+            const next = applyScriptEdit(d, text, { kind: 'replace' });
             return {
-              ...d,
+              ...next,
               viewMode: 'script',
-              content: text,
-              highlights: carriesMarks
-                ? marksToHighlights(marks, d.highlights.categories)
-                : changed
-                  ? { ...d.highlights, ranges: adjustHighlightRangesForEdit(d.highlights.ranges, d.content, text) }
-                  : d.highlights,
-              undoStack: changed ? [...d.undoStack.slice(-(MAX_UNDO - 1)), d.content] : d.undoStack,
-              redoStack: changed ? [] : d.redoStack,
-              modified: d.modified || changed,
+              highlights: carriesMarks ? marksToHighlights(marks, d.highlights.categories) : next.highlights,
+              modified: next.modified || carriesMarks,
             };
           }
           const changed = text !== d.storySections[section];
@@ -1234,8 +1661,30 @@ export default function App() {
         openingFile.current = null;
       }
     },
-    [activeDoc, writeWorkspace, updateDoc, notify]
+    [activeDoc, writeWorkspace, updateDoc, notify, showIfOpen, t.toasts]
   );
+
+  // Decisiones: cada una se puede deshacer mientras no se escriba otra cosa
+  const [decided, setDecided] = useState<{ docId: string; before: ProjectDocument; after: ProjectDocument }[]>([]);
+  const [hiddenPending, setHiddenPending] = useState<Record<string, number>>({});
+  const applyDecision = (doc: ProjectDocument, after: ProjectDocument, solved: Decision[], choice: (d: Decision) => Choice) => {
+    updateDoc(doc.id, () => after);
+    setDecided((prev) => [...prev, { docId: doc.id, before: doc, after }]);
+    // Archivos de la Carpeta madre que había cambiado otro programa
+    for (const d of solved) {
+      if (d.kind !== 'file') continue;
+      const [section, path] = JSON.parse(d.key) as [Workspace, string];
+      const pick = choice(d);
+      if (pick === 'b') {
+        setSynced((prev) => ({ ...prev, [doc.id]: { ...prev[doc.id], [section]: { text: d.b.text, path, mtime: d.b.at } } }));
+        versionSessions.current[`${doc.id}:${section}`] = { base: d.b.text };
+      } else void writeWorkspace(after, section, { update: pick === 'a', force: pick === 'a' });
+    }
+  };
+  const lastDecision = (docId: string) => {
+    const last = decided[decided.length - 1];
+    return last?.docId === docId && docs.find((d) => d.id === docId) === last.after && !last.before.pending.some((p) => p.kind === 'file') ? last : null;
+  };
 
   const handleRenamedFile = useCallback((oldPath: string, newPath: string) => {
     setSynced((prev) =>
@@ -1282,43 +1731,11 @@ export default function App() {
     (activeDoc && synced[activeDoc.id]?.[section]?.path.split('/').pop()) || '';
 
   const handleUndoStory = useCallback(() => {
-    if (!activeDoc) return;
-    const sec = activeDoc.activeStorySection;
-    updateDoc(activeDoc.id, (doc) => {
-      const stack = doc.storyUndo[sec];
-      if (!stack.length) return doc;
-      const prev = stack[stack.length - 1];
-      return {
-        ...doc,
-        storySections: { ...doc.storySections, [sec]: prev },
-        storyUndo: { ...doc.storyUndo, [sec]: stack.slice(0, -1) },
-        storyRedo: {
-          ...doc.storyRedo,
-          [sec]: [...doc.storyRedo[sec].slice(-(MAX_UNDO - 1)), doc.storySections[sec]],
-        },
-        modified: true,
-      };
-    });
+    if (activeDoc) updateDoc(activeDoc.id, (doc) => undoStory(doc, doc.activeStorySection));
   }, [activeDoc, updateDoc]);
 
   const handleRedoStory = useCallback(() => {
-    if (!activeDoc) return;
-    const sec = activeDoc.activeStorySection;
-    updateDoc(activeDoc.id, (doc) => {
-      const stack = doc.storyRedo[sec];
-      if (!stack.length) return doc;
-      const next = stack[stack.length - 1];
-      return {
-        ...doc,
-        storySections: { ...doc.storySections, [sec]: next },
-        storyRedo: { ...doc.storyRedo, [sec]: stack.slice(0, -1) },
-        storyUndo: {
-          ...doc.storyUndo,
-          [sec]: [...doc.storyUndo[sec].slice(-(MAX_UNDO - 1)), doc.storySections[sec]],
-        },
-        modified: true,
-      };
-    });
+    if (activeDoc) updateDoc(activeDoc.id, (doc) => redoStory(doc, doc.activeStorySection));
   }, [activeDoc, updateDoc]);
 
   const handleApplyHighlight = useCallback(
@@ -1365,62 +1782,21 @@ export default function App() {
   // Arrastrar una tarjeta varias posiciones: una sola edición (un solo «Deshacer»)
   // «Numerar»: actos y secuencias según su orden actual (un solo «Deshacer»)
   const handleRenumberOutline = useCallback(() => {
-    if (!activeDoc) return;
-    const edits = renumberEdits(activeDoc.content, parsed.outline);
+    // El de ahora mismo: el aviso del Tablero llama después de cambiar el guion
+    const now = docsRef.current.find((d) => d.id === activeDoc?.id);
+    if (!now) return;
+    const edits = renumberEdits(now.content, extractOutline(now.content, classify(now.content)));
     if (!edits.length) {
       notify('La numeración ya está al día');
       return;
     }
-    let content = activeDoc.content;
-    let ranges = activeDoc.highlights.ranges;
-    // De atrás hacia delante, para que las posiciones anteriores no cambien
-    for (const e of [...edits].sort((a, b) => b.start - a.start)) {
-      content = content.slice(0, e.start) + e.text + content.slice(e.end);
-      const delta = e.text.length - (e.end - e.start);
-      ranges = ranges.map((r) => ({
-        ...r,
-        start: r.start >= e.end ? r.start + delta : r.start,
-        end: r.end >= e.end ? r.end + delta : r.end > e.start ? Math.min(r.end, e.start + e.text.length) : r.end,
-      }));
-    }
-    updateDoc(activeDoc.id, (doc) => ({
-      ...doc,
-      content,
-      highlights: { ...doc.highlights, ranges },
-      undoStack: [...doc.undoStack.slice(-(MAX_UNDO - 1)), doc.content],
-      redoStack: [],
-      modified: true,
-    }));
+    updateDoc(now.id, (doc) => (doc.content === now.content ? replaceMany(doc, edits) : doc));
     notify(edits.length === 1 ? 'Se ha renumerado 1 encabezado' : `Se han renumerado ${edits.length} encabezados`);
-  }, [activeDoc, parsed.outline, updateDoc, notify]);
+  }, [activeDoc?.id, updateDoc, notify]);
 
   const handleReorderOutlineItem = useCallback(
     (index: number, steps: number) => {
-      if (!activeDoc || steps === 0) return;
-      const outlineOf = (text: string) => extractOutline(text, classify(text));
-      const dir = steps < 0 ? -1 : 1;
-      let content = activeDoc.content;
-      let ranges = activeDoc.highlights.ranges;
-      let idx = index;
-      for (let k = 0; k < Math.abs(steps); k++) {
-        const spans = moveOutlineSpans(content, outlineOf(content), idx, dir);
-        if (!spans) break;
-        const [a0, a1, b0, b1] = spans;
-        content = content.slice(0, a0) + content.slice(b0, b1) + content.slice(a0, a1) + content.slice(b1);
-        ranges = remapRangesAfterSwap(ranges, spans);
-        const start = dir < 0 ? a0 : a0 + (b1 - b0);
-        idx = outlineOf(content).findIndex((o) => o.offset === start);
-        if (idx < 0) break;
-      }
-      if (content === activeDoc.content) return;
-      updateDoc(activeDoc.id, (doc) => ({
-        ...doc,
-        content,
-        highlights: { ...doc.highlights, ranges },
-        undoStack: [...doc.undoStack.slice(-(MAX_UNDO - 1)), doc.content],
-        redoStack: [],
-        modified: true,
-      }));
+      if (activeDoc) updateDoc(activeDoc.id, (doc) => reorderScene(doc, index, steps));
     },
     [activeDoc, updateDoc]
   );
@@ -1440,13 +1816,34 @@ export default function App() {
     [activeDoc, updateDoc]
   );
 
+  const openPerson = (id: string, anchor: Anchor | null, scene?: string) => {
+    if (activeDoc) setPerson({ docId: activeDoc.id, id, anchor, scene });
+  };
+  /** El modelo actancial, en la película o en una escena */
+  const openModel = (scene?: string, who?: string) => {
+    if (!activeDoc) return;
+    // Mejor el modelo donde esa persona tiene un papel
+    const model = who ? modelList(activeDoc).find((m) => Object.values(rolesOf(activeDoc, m.id, scene)).some((r) => r.includes(`c:${who}`)))?.id : undefined;
+    setPerson(null);
+    setPeople((v) => ({ docId: activeDoc.id, tab: 'models', model: model ?? (v?.docId === activeDoc.id ? v.model : undefined), scene, subject: who }));
+    updateDoc(activeDoc.id, (d) => ({ ...d, viewMode: 'story' }));
+  };
+  const openSceneAt = (offset: number) => {
+    if (!activeDoc) return;
+    updateDoc(activeDoc.id, (d) => ({ ...d, viewMode: 'script', highlightFilter: null }));
+    setScriptJump({ start: 0, end: 0, line: activeDoc.content.slice(0, offset).split('\n').length, token: Date.now() });
+  };
+
   const handleSearchJump = useCallback(
     (match: SearchMatch) => {
       if (!activeDoc) return;
+      if (inReviewRef.current && match.source === 'Guion') return setReviewJump({ start: match.start, token: Date.now() });
+      setReviewDoc(null);
       if (match.source === 'Guion') {
         updateDoc(activeDoc.id, (d) => ({ ...d, viewMode: 'script', highlightFilter: null }));
         setScriptJump({ start: match.start, end: match.end, token: Date.now() });
       } else {
+        setPeople(null);
         updateDoc(activeDoc.id, (d) => ({
           ...d,
           viewMode: 'story',
@@ -1514,7 +1911,7 @@ export default function App() {
           if (activeDoc) updateDoc(activeDoc.id, (d) => ({ ...d, viewMode: 'story' }));
           break;
         case 'find-replace':
-          if (activeDoc && activeDoc.viewMode === 'script') setModal({ type: 'find-replace' });
+          if (activeDoc && activeDoc.viewMode === 'script' && !inReviewRef.current) setModal({ type: 'find-replace' });
           break;
         case 'spellcheck':
           setModal({ type: 'spellcheck' });
@@ -1527,6 +1924,31 @@ export default function App() {
           break;
         case 'about':
           setModal({ type: 'about' });
+          break;
+        case 'backups':
+          if (activeDoc) setModal({ type: 'backups', titles: titlesOf(activeDoc.projectId, activeDoc.projectTitle) });
+          break;
+        case 'merge':
+          if (activeDoc) openMerge(activeDoc.id);
+          break;
+        case 'review':
+          // Desde arriba, donde están sus botones
+          if (activeDoc) openReview(activeDoc.id);
+          break;
+        case 'pack':
+          if (activeDoc) setModal({ type: 'pack', docId: activeDoc.id });
+          break;
+        case 'give-back':
+          if (activeDoc) setModal({ type: 'give-back', docId: activeDoc.id });
+          break;
+        case 'links':
+          setModal({ type: 'links' });
+          break;
+        case 'wifi':
+          setModal({ type: 'wifi', me: loadMyName(activeDoc?.metadata.guionista) || rt.someone, sending: null });
+          break;
+        case 'unpack':
+          handleOpenFileTrigger();
           break;
         case 'lan-sync':
           setLanSyncOpen(true);
@@ -1550,6 +1972,8 @@ export default function App() {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (modal.type !== 'none') return;
+      // En la revisión no está el editor: sus atajos actuarían sobre un texto que no se ve
+      const editing = !inReviewRef.current;
 
       const check = (id: string) => eventMatchesAccel(e, shortcuts[id] ?? '');
 
@@ -1586,10 +2010,10 @@ export default function App() {
       } else if (check('view-story') && activeDoc) {
         e.preventDefault();
         updateDoc(activeDoc.id, (d) => ({ ...d, viewMode: 'story' }));
-      } else if (check('find-replace') && activeDoc && activeDoc.viewMode === 'script') {
+      } else if (check('find-replace') && editing && activeDoc && activeDoc.viewMode === 'script') {
         e.preventDefault();
         setModal({ type: 'find-replace' });
-      } else if (check('highlight-apply') && activeDoc && activeDoc.viewMode === 'script') {
+      } else if (check('highlight-apply') && editing && activeDoc && activeDoc.viewMode === 'script') {
         const sel = window.getSelection()?.toString();
         const ta = document.activeElement as HTMLTextAreaElement | null;
         if (ta && ta.tagName === 'TEXTAREA' && ta.selectionEnd > ta.selectionStart) {
@@ -1598,7 +2022,7 @@ export default function App() {
         } else if (!sel) {
           notify(t.editor.selectTextToHighlight);
         }
-      } else if (check('highlight-clear') && activeDoc && activeDoc.viewMode === 'script') {
+      } else if (check('highlight-clear') && editing && activeDoc && activeDoc.viewMode === 'script') {
         const ta = document.activeElement as HTMLTextAreaElement | null;
         if (ta && ta.tagName === 'TEXTAREA' && ta.selectionEnd > ta.selectionStart) {
           e.preventDefault();
@@ -1644,6 +2068,8 @@ export default function App() {
   const unsavedDoc =
     modal.type === 'unsaved' ? docs.find((d) => d.id === modal.docId) ?? null : null;
 
+  const folderTitle = (renaming && renaming.id === activeDoc?.id ? renaming.title : activeDoc?.projectTitle) ?? '';
+
   return (
     <I18nProvider lang={uiLang} setLang={handleChangeUILang}>
     <div
@@ -1654,23 +2080,32 @@ export default function App() {
       <input
         ref={fileInputRef}
         type="file"
-        accept=".guion,.json,.fountain,.txt,.fdx"
+        accept=".guion,.guionpack,.json,.fountain,.txt,.fdx"
         onChange={handleFileChosen}
         className="hidden"
       />
 
       <TopBar
         activeDoc={activeDoc}
+        reviewing={Boolean(others)}
+        inReview={inReview}
         sidebarVisible={sidebarVisible}
         onToggleSidebar={() => setSidebarVisible((v) => !v)}
         onChangeViewMode={(mode: ViewMode) => {
+          setReviewDoc(null);
           if (activeDoc) updateDoc(activeDoc.id, (d) => ({ ...d, viewMode: mode }));
         }}
         onChangeTitle={(next) => {
-          if (activeDoc) {
-            updateDoc(activeDoc.id, (d) => ({ ...d, projectTitle: next, modified: true }));
+          if (!activeDoc) return;
+          // Las copias siguen en la carpeta del título de antes (el del principio, no el de cada letra)
+          if (renaming?.id !== activeDoc.id) {
+            rememberTitle(activeDoc.projectId, activeDoc.projectTitle);
+            if (document.activeElement === titleInputRef.current)
+              setRenaming({ id: activeDoc.id, title: activeDoc.projectTitle });
           }
+          updateDoc(activeDoc.id, (d) => ({ ...d, projectTitle: next, modified: true }));
         }}
+        onTitleDone={() => setRenaming(null)}
         titleInputRef={titleInputRef}
         openPopover={openPopover}
         onSetPopover={setOpenPopover}
@@ -1707,6 +2142,26 @@ export default function App() {
         onCloseDoc={handleCloseDoc}
       />
 
+      {activeDoc && activeDoc.pending.length > 0 && hiddenPending[activeDoc.id] !== activeDoc.pending.length && (
+        <PendingBanner
+          count={activeDoc.pending.length}
+          onDecide={() => openMerge(activeDoc.id)}
+          onHide={() => setHiddenPending((prev) => ({ ...prev, [activeDoc.id]: activeDoc.pending.length }))}
+        />
+      )}
+
+      {activeDoc && waiting && !inReview && hiddenReview[activeDoc.id] !== waiting.mark && (
+        <div role="status" className="shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2 text-xs border-b border-[var(--gs-border)] bg-sky-100 text-sky-950 dark:bg-sky-950 dark:text-sky-100">
+          <span className="flex-1 min-w-[12rem]">{rt.banner(waiting.who || rt.someone, waiting.comments, waiting.changes)}</span>
+          <button type="button" className="gs-press h-7 px-3 rounded-md font-semibold bg-sky-950 text-sky-50 dark:bg-sky-100 dark:text-sky-950 cursor-pointer" onClick={() => openReview(activeDoc.id)}>
+            {rt.see}
+          </button>
+          <button type="button" className="gs-press h-7 px-2 rounded-md underline underline-offset-2 cursor-pointer" onClick={() => setHiddenReview((prev) => ({ ...prev, [activeDoc.id]: waiting.mark }))}>
+            {rt.hide}
+          </button>
+        </div>
+      )}
+
       <main
         className="flex-1 min-h-0 flex overflow-hidden transition-opacity duration-150"
         data-veiled={workspaceVeiled || undefined}
@@ -1719,6 +2174,7 @@ export default function App() {
               onSelectRecent={setSelectedRecentId}
               onNewProject={handleNewProject}
               onOpenFile={handleOpenFileTrigger}
+              onCollaborate={() => setModal({ type: 'collaborator' })}
               onOpenRecent={handleOpenRecent}
               onRemoveRecent={handleRemoveRecent}
               onExportRecentComplete={(entry) =>
@@ -1732,6 +2188,28 @@ export default function App() {
               localProjects={localProjects}
               onOpenLocalProject={(item, sourceEl) => void handleOpenLocalProject(item, sourceEl)}
               onRefreshLocal={() => void scanLocalFiles()}
+              reviews={<ReviewActions hasDoc={false} onAction={handleMenuAction} />}
+            />
+          </div>
+        ) : inReview ? (
+          <div key={`view-review-${activeDoc.id}`} className="gs-view-swap flex-1 min-w-0 flex overflow-hidden">
+            <ReviewView
+              doc={activeDoc}
+              me={others?.me || loadMyName() || activeDoc.metadata.guionista}
+              zoom={zoom}
+              paper={paper}
+              darkPaper={isDarkPaper}
+              jump={reviewJump}
+              onJumpConsumed={() => setReviewJump(null)}
+              onUpdate={(change) => updateDoc(activeDoc.id, change)}
+              notify={notify}
+              onBack={others ? () => setActiveTabId('home') : undefined}
+              tools={others ? undefined : <ReviewActions hasDoc onAction={handleMenuAction} />}
+              actions={
+                others && (
+                  <button type="button" className={btnPrimary} onClick={() => setModal({ type: 'give-back', docId: activeDoc.id })}>{rt.giveBack}</button>
+                )
+              }
             />
           </div>
         ) : activeDoc.viewMode === 'script' ? (
@@ -1754,6 +2232,10 @@ export default function App() {
                 onReorderOutlineItem={handleReorderOutlineItem}
                 onRenumber={handleRenumberOutline}
                 onJumpToTerm={handleJumpToTerm}
+                onOpenPerson={(name, anchor) => {
+                  const id = charactersOf(activeDoc).find((c) => c.name === cleanName(name) || c.aliases.includes(cleanName(name)))?.id;
+                  if (id) openPerson(id, anchor);
+                }}
               />
             </div>
             <ScriptEditor
@@ -1761,7 +2243,8 @@ export default function App() {
               highlights={activeDoc.highlights}
               activeHighlight={activeDoc.activeHighlight}
               highlightFilter={activeDoc.highlightFilter}
-              characters={parsed.characters}
+              noted={noted}
+              characters={names}
               locations={parsed.locations}
               canUndo={activeDoc.undoStack.length > 0}
               canRedo={activeDoc.redoStack.length > 0}
@@ -1809,11 +2292,16 @@ export default function App() {
               }
               onOpenManageHighlights={() => setModal({ type: 'highlights' })}
               onNotify={notify}
+              onOpenPerson={(position, anchor, speaking) => {
+                const id = personAt(activeDoc, position, speaking);
+                if (id) openPerson(id, anchor, sceneAt(activeDoc, position));
+                return id !== null;
+              }}
             />
             {/* La Carpeta madre también desde Guion (recogida al principio) */}
             <MotherFolder
               key={`guion-${activeDoc.projectTitle}`}
-              project={activeDoc.projectTitle}
+              project={folderTitle}
               initiallyOpen={false}
               metadata={activeDoc.metadata}
               onOpenFile={(path) => void openFolderFile(path)}
@@ -1823,13 +2311,30 @@ export default function App() {
               onApplyMetadata={(metadata) => updateDoc(activeDoc.id, (d) => ({ ...d, metadata, modified: true }))}
             />
           </div>
+        ) : activeDoc.viewMode === 'board' ? (
+          <div key={`view-board-${activeDoc.id}`} className="gs-view-swap flex-1 min-w-0 flex overflow-hidden">
+            <BoardWorkspace
+              doc={activeDoc}
+              onUpdate={(change) => updateDoc(activeDoc.id, change)}
+              onOpenScene={openSceneAt}
+              focus={boardFocus?.docId === activeDoc.id ? boardFocus.id : null}
+              onFocusEnd={() => setBoardFocus(null)}
+              onOpenPerson={openPerson}
+              onOpenModel={(scene) => openModel(scene)}
+              onUndo={handleUndoScript}
+              onRedo={handleRedoScript}
+              canNumber={staleNumbers}
+              onNumber={handleRenumberOutline}
+              notify={notify}
+            />
+          </div>
         ) : activeDoc.viewMode === 'refs' ? (
           <div
             key={`view-refs-${activeDoc.id}`}
             className="gs-view-swap flex-1 min-w-0 flex overflow-hidden"
           >
             <ReferencesWorkspace
-              projectTitle={activeDoc.projectTitle}
+              projectTitle={folderTitle}
               sidebarVisible={sidebarVisible}
               folder={{
                 metadata: activeDoc.metadata,
@@ -1848,7 +2353,7 @@ export default function App() {
             className="gs-view-swap flex-1 min-w-0 flex overflow-hidden"
           >
             <StoryWorkspace
-              projectTitle={activeDoc.projectTitle}
+              projectTitle={folderTitle}
               openFileName={openName(activeDoc.activeStorySection)}
               onSaveVersion={() => void saveVersion(activeDoc, activeDoc.activeStorySection)}
               folder={{
@@ -1894,8 +2399,24 @@ export default function App() {
               onOpenSpellcheck={() => setModal({ type: 'spellcheck' })}
               pendingJump={storyJump}
               onJumpConsumed={() => setStoryJump(null)}
-              onSelectSection={(sec) =>
-                updateDoc(activeDoc.id, (d) => ({ ...d, activeStorySection: sec }))
+              onSelectSection={(sec) => {
+                setPeople(null);
+                updateDoc(activeDoc.id, (d) => ({ ...d, activeStorySection: sec }));
+              }}
+              peopleCount={peopleCount}
+              onShowPeople={() => setPeople((v) => (v?.docId === activeDoc.id ? v : { docId: activeDoc.id, tab: 'list' }))}
+              people={
+                people?.docId === activeDoc.id && (
+                  <CharactersWorkspace
+                    doc={activeDoc}
+                    view={people}
+                    onView={(view) => setPeople({ ...view, docId: activeDoc.id })}
+                    onUpdate={(change) => updateDoc(activeDoc.id, change)}
+                    onOpenPerson={openPerson}
+                    onOpenScene={openSceneAt}
+                    notify={notify}
+                  />
+                )
               }
               onChangeSectionText={handleChangeStoryText}
               onUndo={handleUndoStory}
@@ -1905,6 +2426,26 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {person && activeDoc && person.docId === activeDoc.id && (
+        <CharacterBox
+          key={`${person.id}:${person.scene ?? ''}`}
+          doc={activeDoc}
+          id={person.id}
+          scene={person.scene}
+          anchor={person.anchor}
+          onUpdate={(change) => updateDoc(activeDoc.id, change)}
+          onUndoScript={handleUndoScript}
+          onShowScenes={() => {
+            setBoardFocus({ docId: activeDoc.id, id: person.id });
+            setPerson(null);
+            updateDoc(activeDoc.id, (d) => ({ ...d, viewMode: 'board' }));
+          }}
+          onOpenModel={() => openModel(person.scene, person.id)}
+          notify={notify}
+          onClose={() => setPerson(null)}
+        />
+      )}
 
       {/* Modals */}
       {modal.type === 'metadata' && activeDoc && (
@@ -1925,14 +2466,7 @@ export default function App() {
             setScriptJump({ start, end, token: Date.now() })
           }
           onReplace={(nextText, nextRanges) =>
-            updateDoc(activeDoc.id, (d) => ({
-              ...d,
-              content: nextText,
-              highlights: { ...d.highlights, ranges: nextRanges },
-              undoStack: [...d.undoStack.slice(-(MAX_UNDO - 1)), d.content],
-              redoStack: [],
-              modified: true,
-            }))
+            updateDoc(activeDoc.id, (d) => applyScriptEdit(d, nextText, { ranges: nextRanges }))
           }
           onNotify={notify}
           onClose={() => setModal({ type: 'none' })}
@@ -1987,6 +2521,15 @@ export default function App() {
       {modal.type === 'export-complete' && (
         <ExportCompleteModal
           project={modal.project}
+          onSaveProject={async () => {
+            const { project } = modal;
+            const open = docsRef.current.find((d) => d.projectId === project.project_id);
+            // El guion de otra persona no va a la Carpeta madre
+            if (project.reviewing) return;
+            if (open) await saveProjectFile(open);
+            // Desde Recientes puede ser más antiguo que el de la carpeta: solo se crea si falta
+            else await writeProjectFile(project, { onlyNew: true });
+          }}
           onDone={(fileName) => {
             flashSavedCheck();
             notify(t.toasts.zipExported(fileName));
@@ -2051,8 +2594,14 @@ export default function App() {
               content: doc.content,
               ready: true,
             });
-            setDocs((prev) => [...prev, doc]);
+            // Si ya está abierto sin cambios, ocupa su pestaña: dos del mismo se pisarían
+            const open = docsRef.current.find((d) => !d.modified && d.projectId === doc.projectId);
+            if (open) doc.filePath = open.filePath;
+            setDocs((prev) => (open ? prev.map((d) => (d.id === open.id ? doc : d)) : [...prev, doc]));
             setActiveTabId(doc.id);
+            recovered.current.add(doc.id);
+            fromRecents.current.add(doc.id);
+            void joinFolderRef.current();
             setModal({ type: 'none' });
             notify(t.toasts.recovered(entry.title));
           }}
@@ -2075,7 +2624,7 @@ export default function App() {
             setModal({ type: 'none' });
           }}
           onDiscard={() => {
-            actuallyCloseDoc(unsavedDoc.id);
+            actuallyCloseDoc(unsavedDoc.id, true);
             setModal({ type: 'none' });
           }}
           onCancel={() => setModal({ type: 'none' })}
@@ -2083,6 +2632,42 @@ export default function App() {
       )}
 
       {modal.type === 'about' && <AboutModal onClose={() => setModal({ type: 'none' })} />}
+      {modal.type === 'backups' && (
+        <BackupsDialog
+          titles={modal.titles}
+          onOpen={({ project }) => {
+            openAsCopy(project);
+            setModal({ type: 'none' });
+          }}
+          onClose={() => setModal({ type: 'none' })}
+        />
+      )}
+      {(() => {
+        const doc = modal.type === 'merge' ? docs.find((d) => d.id === modal.docId) : undefined;
+        if (!doc) return null;
+        return (
+          <MergeDialog
+            pending={doc.pending.map((p) => current(doc, p))}
+            canUndo={lastDecision(doc.id) !== null}
+            onDecide={(id, choice) => applyDecision(doc, decide(doc, id, choice), doc.pending.filter((p) => p.id === id), () => choice)}
+            onDecideAll={(from) =>
+              applyDecision(
+                doc,
+                decideAll(doc, from),
+                doc.pending.filter((p) => p.a.from === from || p.b.from === from),
+                (p) => (p.b.from === from ? 'b' : 'a')
+              )
+            }
+            onUndo={() => {
+              const last = lastDecision(doc.id);
+              if (!last) return;
+              updateDoc(doc.id, () => last.before);
+              setDecided((prev) => prev.slice(0, -1));
+            }}
+            onClose={() => setModal({ type: 'none' })}
+          />
+        );
+      })()}
       {modal.type === 'update' && <UpdateModal onClose={() => setModal({ type: 'none' })} />}
       {modal.type === 'quit-unsaved' && (
         <QuitUnsavedModal
@@ -2093,7 +2678,8 @@ export default function App() {
               if (!(await handleSaveDoc(d))) allDirect = false;
             }
             setModal({ type: 'none' });
-            if (allDirect) goodbye();
+            checkFolderFilesRef.current(undefined, { closing: true });
+            if (allDirect) void written().then(goodbye);
             else {
               postToLauncher('close-cancel');
               notify(t.quit.finishSaving, { duration: 7000 });
@@ -2101,8 +2687,9 @@ export default function App() {
           }}
           onDiscard={() => {
             for (const d of docsRef.current) if (d.modified) removeRecoverySession(d.autosaveId);
+            leaving.current = true;
             setModal({ type: 'none' });
-            goodbye();
+            void written().then(goodbye);
           }}
           onCancel={() => {
             setModal({ type: 'none' });
@@ -2116,6 +2703,55 @@ export default function App() {
           anchor={document.querySelector<HTMLElement>('button[aria-label="' + t.topBar.menuTooltip + '"]')}
           onClose={() => setLanSyncOpen(false)}
         />
+      )}
+
+      {(modal.type === 'pack' || modal.type === 'give-back') &&
+        (() => {
+          const doc = docs.find((d) => d.id === modal.docId);
+          const onClose = () => setModal({ type: 'none' });
+          const onWifi = (sending: ToSend, me: string) => setModal({ type: 'wifi', me, sending });
+          if (!doc) return null;
+          if (modal.type === 'pack') return <PackDialog doc={doc} onWifi={onWifi} onClose={onClose} />;
+          return (
+            <ReturnDialog
+              doc={doc}
+              onSign={(name) => {
+                updateDoc(doc.id, (d) => signReview(d, name));
+                return signReview(doc, name);
+              }}
+              onWifi={onWifi}
+              via={openedLink(reviewingOf(doc)?.id ?? '')}
+              onClose={onClose}
+            />
+          );
+        })()}
+      {modal.type === 'links' && (
+        <LinksDialog
+          onOpen={(raw, link) => setModal({ type: 'unpack', raw, link })}
+          onReturned={(returned) => setModal({ type: 'unpack', raw: returned.raw, returned })}
+          onClose={() => setModal({ type: 'none' })}
+        />
+      )}
+      {modal.type === 'collaborator' && (
+        <CollaboratorDialog
+          onOpen={(pack, me, link) => {
+            rememberOpened(pack.id, link);
+            startReview(pack, me);
+          }}
+          onReturned={(raw) => setModal({ type: 'unpack', raw })}
+          onWifi={(me) => setModal({ type: 'wifi', me: me || rt.someone, sending: null, join: true })}
+          onFile={() => {
+            setModal({ type: 'none' });
+            handleOpenFileTrigger();
+          }}
+          onClose={() => setModal({ type: 'none' })}
+        />
+      )}
+      {modal.type === 'wifi' && (
+        <WifiDialog me={modal.me} sending={modal.sending} join={modal.join} onReceive={(raw, received) => setModal({ type: 'unpack', raw, received })} onClose={() => setModal({ type: 'none' })} />
+      )}
+      {modal.type === 'unpack' && (
+        <UnpackDialog raw={modal.raw} find={findReturned} onOpen={(pack, me) => { if (modal.received) dropReceived(modal.received); if (modal.link) rememberOpened(pack.id, modal.link); startReview(pack, me); }} onImport={(pack) => { if (modal.received) dropReceived(modal.received); if (modal.returned) markTaken(modal.returned); bringReturn(pack); }} onClose={() => setModal({ type: 'none' })} />
       )}
 
       {modal.type === 'templates' && (

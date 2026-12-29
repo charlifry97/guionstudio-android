@@ -10,17 +10,20 @@ import type {
 
 export const SCENE_RE =
   /^(?:INT\.?|EXT\.?|INT\s*\/\s*EXT\.?|I\s*\/\s*E\.?|EST\.?|INTERIOR|EXTERIOR)\s+/i;
-export const ACT_RE = /^\s*#?\s*(?:ACTO?|ACT)\s*\d*\s*[-:.]?\s*(.*)$/i;
-export const SEQ_RE = /^\s*#{0,2}\s*(?:SECUENCIA|SEQUENCE|SEQ)\.?\s*\d*\s*[-:.]?\s*(.*)$/i;
+// La palabra entera: «Actúa», «ACTOR» o «Sequía» no son encabezados, ni «Acto seguido»
+const ACT_WORD = 'ACT[OE]?(?!\\p{L})(?!\\s+SEGUIDO(?!\\p{L}))';
+const SEQ_WORD = '(?:SECUENCIA|S[EÉ]QUENCE|SEQU[EÊ]NCIA|SEQ)(?!\\p{L})\\.?';
+export const ACT_RE = new RegExp(`^\\s*#?\\s*${ACT_WORD}\\s*\\d*\\s*[-:.]?\\s*(.*)$`, 'iu');
+export const SEQ_RE = new RegExp(`^\\s*#{0,2}\\s*${SEQ_WORD}\\s*\\d*\\s*[-:.]?\\s*(.*)$`, 'iu');
 const PAREN_RE = /^\(.*\)$/;
 const TRANS_END_RE = /^[A-ZÁÉÍÓÚÜÑ\s]+TO:$/;
 const TRANS_WORDS_RE =
   /^(FADE IN|FADE OUT|CORTE A|FUNDIDO A NEGRO|SMASH CUT TO|FUNDIDO)[:.]?$/i;
 const SCENE_LOC_RE =
   /^((?:INT\.?|EXT\.?|INT\/EXT\.?|I\/E\.?|EST\.?|INTERIOR|EXTERIOR))\s+(.+?)(?:\s+-\s+.*)?$/i;
-const CHAR_NAME_RE = /^([A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ\s.'-]+)/;
+const CHAR_NAME_RE = /^(\p{Lu}[\p{Lu}\p{N}\s.'’-]+)/u;
 const UNSAFE_NAME_RE = /[\\/:*?"<>|\x00-\x1f]/g;
-const LETTER_RE = /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/;
+const LETTER_RE = /\p{L}/u;
 
 export function isTransition(s: string): boolean {
   const trimmed = s.trim();
@@ -154,6 +157,9 @@ export function extractOutline(
   }
   return items;
 }
+
+/** El nombre de una línea de personaje, sin «(OFF)» ni «(CONT.)» */
+export const characterName = (line: string): string => (CHAR_NAME_RE.exec(line.trim())?.[1] ?? '').trim();
 
 export function extractCharacters(
   text: string,
@@ -301,33 +307,6 @@ export function moveOutlineSpans(
   const secondEnd = blockEnd(secondIndex);
   if (firstEnd !== secondStart || secondEnd < secondStart) return null;
   return [firstStart, firstEnd, secondStart, secondEnd];
-}
-
-export function remapRangesAfterSwap(
-  ranges: HighlightRange[],
-  spans: BlockSpans
-): HighlightRange[] {
-  const [a0, a1, b0, b1] = spans;
-  const lenA = a1 - a0;
-  const lenB = b1 - b0;
-  const result: HighlightRange[] = [];
-
-  for (const r of ranges) {
-    if (r.end <= a0 || r.start >= b1) {
-      result.push(r);
-      continue;
-    }
-    const pieces: Array<[number, number, number]> = [
-      [Math.max(r.start, a0), Math.min(r.end, a1), lenB],
-      [Math.max(r.start, b0), Math.min(r.end, b1), -lenA],
-    ];
-    for (const [lo, hi, delta] of pieces) {
-      if (hi > lo) {
-        result.push({ category: r.category, start: lo + delta, end: hi + delta });
-      }
-    }
-  }
-  return result;
 }
 
 export function stripStructuralPrefix(text: string): string {
@@ -627,12 +606,16 @@ export interface TextEdit {
  * (ACTO 1, 2…; SECUENCIA 1, 2… a lo largo de todo el guion). Las escenas se
  * numeran solas al dibujar el guion. Devuelve solo los cambios necesarios.
  */
+/** ¿Hay actos o secuencias con un número que ya no es el de su orden? */
+export const staleNumbers = (text: string): boolean =>
+  renumberEdits(text, extractOutline(text, classify(text))).some((e) => /^[^\p{L}]*\p{L}+\.?\s*\d/u.test(text.slice(e.start, e.end)));
+
 export function renumberEdits(text: string, outline: OutlineItem[]): TextEdit[] {
   const edits: TextEdit[] = [];
   const count = { ACT: 0, SEQ: 0 };
   const patterns = {
-    ACT: /^(\s*#?\s*)(ACTO?|ACT)(\s*)(\d*)(\s*[-:.]?\s*)(.*)$/i,
-    SEQ: /^(\s*#{0,2}\s*)(SECUENCIA|SEQUENCE|SEQ\.?)(\s*)(\d*)(\s*[-:.]?\s*)(.*)$/i,
+    ACT: new RegExp(`^(\\s*#?\\s*)(${ACT_WORD})(\\s*)(\\d*)(\\s*[-:.]?\\s*)(.*)$`, 'iu'),
+    SEQ: new RegExp(`^(\\s*#{0,2}\\s*)(${SEQ_WORD})(\\s*)(\\d*)(\\s*[-:.]?\\s*)(.*)$`, 'iu'),
   };
   for (const item of outline) {
     if (item.type === 'SCENE') continue;
@@ -643,6 +626,8 @@ export function renumberEdits(text: string, outline: OutlineItem[]): TextEdit[] 
     const m = patterns[item.type].exec(line);
     if (!m) continue;
     const [, lead, word, gap, digits, sep, rest] = m;
+    // Con números romanos la numeración es de la persona
+    if (!digits && !sep.trim() && /^[IVX]+(?![\p{L}])/u.test(rest)) continue;
     let next: string;
     if (digits) {
       if (Number(digits) === n) continue;

@@ -7,6 +7,7 @@ import {
   SHORTCUT_ACTIONS,
   STORY_KEYS,
 } from './constants';
+import { cardsForSaving } from './sceneCards';
 import type {
   GuionProjectFile,
   PaperPresetName,
@@ -70,6 +71,8 @@ export function createEmptyStoryHistory(): Record<StorySectionKey, string[]> {
 
 export function serializeProject(doc: ProjectDocument): GuionProjectFile {
   return {
+    // Primero lo desconocido, para que nunca pise lo que sí se conoce
+    ...doc.extra,
     version: 2,
     application: 'GuionStudio',
     title: doc.projectTitle,
@@ -80,6 +83,9 @@ export function serializeProject(doc: ProjectDocument): GuionProjectFile {
       categories: { ...doc.highlights.categories },
       ranges: doc.highlights.ranges.map((r) => ({ ...r })),
     },
+    project_id: doc.projectId,
+    cards: cardsForSaving(doc.cards),
+    ...(doc.pending.some((d) => d.kind !== 'file') ? { pending: doc.pending.filter((d) => d.kind !== 'file') } : {}),
   };
 }
 
@@ -196,8 +202,11 @@ export function parseImportedFile(
       ? (obj.metadata as Record<string, unknown>)
       : {};
 
+  const { recovery: _recovery, project_id, cards, ...unknown } = obj;
+  void _recovery;
   return {
     project: {
+      ...unknown,
       version: 2,
       application: 'GuionStudio',
       title: typeof obj.title === 'string' ? obj.title.trim() : '',
@@ -214,6 +223,9 @@ export function parseImportedFile(
       content: obj.content as string,
       story_sections: storySections,
       highlights: { categories, ranges },
+      ...(typeof project_id === 'string' && project_id ? { project_id } : {}),
+      // Se comprueban al crear el documento (readCards)
+      ...(cards ? { cards: cards as GuionProjectFile['cards'] } : {}),
     },
     isProject: true,
     notice: '',
@@ -263,6 +275,13 @@ export function restoreRecentProject(
   return next;
 }
 
+/** ¿Hay algo hecho? También ideas del Tablero, personajes, modelos o comentarios sin guion todavía */
+export const hasWork = (p: GuionProjectFile): boolean =>
+  p.content.trim().length > 0 ||
+  Object.values(p.story_sections).some((v) => v.trim().length > 0) ||
+  Boolean(p.cards?.unplaced?.length) ||
+  [p.cards?.data, p.characters, p.models, p.comments].some((v) => v !== null && typeof v === 'object' && Object.keys(v).length > 0);
+
 export function loadRecoverySessions(): RecoveryEntry[] {
   const list = readJson<RecoveryEntry[]>(KEYS.recovery, []);
   if (!Array.isArray(list)) return [];
@@ -272,8 +291,7 @@ export function loadRecoverySessions(): RecoveryEntry[] {
         item &&
         typeof item.id === 'string' &&
         item.project &&
-        (item.project.content.trim().length > 0 ||
-          Object.values(item.project.story_sections).some((v) => v.trim().length > 0))
+        hasWork(item.project)
     )
     .sort((a, b) => b.savedAt - a.savedAt);
 }

@@ -70,6 +70,8 @@ en los dos (sin importar mayúsculas ni tildes). Se ve y se cambia en el propio 
 5. **Comparar** muestra lo nuevo, lo que se sobrescribirá (avisando si el destino tiene
    una versión más reciente) y, solo si marcas la casilla, lo que se borrará. Nada se
    copia hasta pulsar «Sincronizar ahora».
+   Si el mismo proyecto ha cambiado en los dos, se juntan los cambios escena por escena; si
+   coinciden en la misma, se enseñan las dos y eliges tú. Antes se guarda una copia.
 6. Si la base llega al PC, el PC ofrece «Recargar ahora»; si llega al móvil, igual en el móvil.
 
 Lo que se borra en el PC va a su papelera; en el móvil se borra definitivamente.

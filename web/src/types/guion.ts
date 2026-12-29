@@ -50,6 +50,111 @@ export interface ProjectMetadata {
   titulo?: string;
 }
 
+// ── Fichas de escena ──
+// El guion sigue siendo un solo texto; cada ficha apunta al inicio del encabezado de su escena.
+export type SceneStatus = 'idea' | 'draft' | 'done';
+
+/** Lo que escribe la persona en la ficha. Nunca lo toca «Deshacer» del guion. */
+export interface SceneData {
+  summary?: string;
+  notes?: string;
+  color?: string;
+  status?: SceneStatus;
+  /** Personajes que están sin hablar */
+  cast?: string[];
+  /** Lo que cambia aquí de cada modelo actancial */
+  roles?: Record<string, SceneRoles>;
+  [other: string]: unknown;
+}
+
+export type Role = 'sender' | 'object' | 'receiver' | 'helper' | 'subject' | 'opponent';
+/** `blank`: esta escena no sigue a la película */
+export type SceneRoles = { blank?: boolean } & Partial<Record<Role, string[]>>;
+
+export interface PlacedCard {
+  id: string;
+  offset: number;
+}
+
+/** Escena retirada del guion o idea sin colocar; `ranges` se cuentan desde el inicio de `text` */
+export interface UnplacedCard {
+  id: string;
+  heading: string;
+  text: string;
+  ranges: HighlightRange[];
+  origin: 'idea' | 'removed';
+  /** De qué equipo o persona viene, si llegó al juntar dos versiones */
+  from?: string;
+}
+
+export interface SceneCards {
+  placed: PlacedCard[];
+  unplaced: UnplacedCard[];
+  data: Record<string, SceneData>;
+  [other: string]: unknown;
+}
+
+/** Trozo de un texto. Una lista de ellos, en su orden nuevo, describe un movimiento de escenas */
+export interface Piece {
+  start: number;
+  end: number;
+}
+
+/** Un paso de deshacer o rehacer del guion; los datos de las fichas no se deshacen */
+export interface UndoEntry {
+  content: string;
+  placed: PlacedCard[];
+  unplaced: UnplacedCard[];
+  /** Resaltados que tenía ese texto */
+  ranges: HighlightRange[];
+  /** Resaltados que dejó el cambio: si siguen igual, al deshacer vuelven exactamente los de antes */
+  leaves: HighlightRange[];
+  /** Si fue un movimiento: cómo se llega a `content` desde el texto que hay al deshacer */
+  pieces?: Piece[];
+  /** Tras juntar versiones o decidir: las decisiones que había */
+  pending?: Decision[];
+  /** Tras cambiar el nombre de un personaje: cómo se llamaba su ficha */
+  names?: Record<string, string>;
+  /** Tras aceptar una propuesta de una revisión: cómo estaba marcada */
+  /** Fue juntar dos versiones */
+  joined?: boolean;
+  marks?: { review: string; change: string; state?: 'yes' | 'no' | 'aside' }[];
+}
+
+// ── Decisiones pendientes al juntar dos versiones ──
+export interface DecisionVersion {
+  /** Equipo o persona de la que viene, y de cuándo es */
+  from: string;
+  at: number;
+  text: string;
+  /** La borró */
+  gone?: boolean;
+  ranges?: HighlightRange[];
+  order?: { key: string; label: string }[];
+  value?: unknown;
+}
+
+/**
+ * Algo que ha cambiado en los dos lados. En el proyecto está puesta la versión `a`
+ * hasta que se elige. scene: una escena, acto o secuencia · order: el orden ·
+ * story: un texto de la historia · field: un dato suelto · file: un archivo de la
+ * Carpeta madre que ha cambiado otro programa (no se guarda en el proyecto)
+ */
+export interface Decision {
+  id: string;
+  kind: 'scene' | 'order' | 'story' | 'field' | 'file';
+  key: string;
+  label: string;
+  a: DecisionVersion;
+  b: DecisionVersion;
+}
+
+export interface LastMerge {
+  at: number;
+  a: { from: string; count: number };
+  b: { from: string; count: number };
+}
+
 export interface RecoveryMeta {
   session_id: string;
   base_file: string;
@@ -66,9 +171,20 @@ export interface GuionProjectFile {
   story_sections: StorySections;
   highlights: HighlightsPayload;
   recovery?: RecoveryMeta;
+  /** Desde la 4.0. La 3.3 los ignora, y los pierde si guarda el proyecto */
+  project_id?: string;
+  /** Otros identificadores que tuvo este mismo proyecto, antes de unir dos copias */
+  same_as?: string[];
+  cards?: SceneCards;
+  pending?: Decision[];
+  last_merge?: LastMerge;
+  /** Cuándo se deshizo aquí una mezcla: en la siguiente se pregunta lo que falte, no se borra */
+  undone_merge?: number;
+  /** Campos de versiones futuras: se conservan al guardar */
+  [other: string]: unknown;
 }
 
-export type ViewMode = 'script' | 'story' | 'refs';
+export type ViewMode = 'script' | 'board' | 'story' | 'refs';
 
 export type SidebarTab = 'outline' | 'escaleta' | 'characters' | 'locations';
 
@@ -87,11 +203,25 @@ export interface ProjectDocument {
   viewMode: ViewMode;
   modified: boolean;
   autosaveId: string;
-  undoStack: string[];
-  redoStack: string[];
+  undoStack: UndoEntry[];
+  redoStack: UndoEntry[];
   storyUndo: Record<StorySectionKey, string[]>;
   storyRedo: Record<StorySectionKey, string[]>;
   activeStorySection: StorySectionKey;
+  projectId: string;
+  /** Hasta qué mezcla con el archivo de su Carpeta madre tiene incorporada */
+  mergeTurn?: number;
+  /** Los textos de Historia tal como los dejó la última mezcla */
+  joinedStory?: Partial<Record<StorySectionKey, string>>;
+  /** Llegó sin identificador (lo guardó una versión anterior): pudo perder sus fichas */
+  unidentified: boolean;
+  cards: SceneCards;
+  /** Lo que falta por decidir tras juntar dos versiones */
+  pending: Decision[];
+  /** Campos del archivo que este programa no conoce */
+  extra: Record<string, unknown>;
+  /** Archivo tal cual, si es anterior a la 4.0 y aún no se ha guardado una copia */
+  original: string | null;
 }
 
 export interface RecentProjectEntry {
@@ -111,6 +241,8 @@ export interface LocalProjectSummary {
   updatedAt: number;
   size: number;
   source: 'docs' | 'legacy-recent';
+  /** Si es el guion de otra persona: de quién y para qué */
+  reviewing?: unknown;
 }
 
 export interface RecoveryEntry {

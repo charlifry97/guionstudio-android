@@ -3,6 +3,7 @@ import type {
   ExportFormat,
   PaperPresetName,
   PartialSectionName,
+  Role,
   SpellLanguage,
   StorySectionKey,
   UILanguage,
@@ -65,6 +66,7 @@ export interface Translations {
     hideSidebar: string;
     showSidebar: string;
     script: string;
+    board: string;
     story: string;
     refs: string;
     titlePlaceholder: string;
@@ -123,6 +125,7 @@ export interface Translations {
     spellcheck: string;
     shortcuts: string;
     lanSync: string;
+    backups: string;
     about: string;
     update: string;
   };
@@ -409,6 +412,213 @@ export interface Translations {
     openPage: string;
     retry: string;
   };
+  backups: {
+    title: string;
+    size: (size: string) => string;
+    kinds: Record<'original' | 'fichas' | 'version' | 'mezcla', string>;
+    from: (who: string) => string;
+    open: string;
+    remove: string;
+    confirm: string;
+    empty: string;
+    note: string;
+    copyTitle: (title: string) => string;
+  };
+  board: {
+    title: string;
+    script: string;
+    scene: (n: number) => string;
+    scenes: (n: number) => string;
+    pages: (n: number) => string;
+    idea: string;
+    ideaText: string;
+    ideaPlaceholder: string;
+    summary: string;
+    summaryEmpty: string;
+    notes: string;
+    notesPlaceholder: string;
+    hasNotes: string;
+    color: string;
+    noColor: string;
+    colorNames: string[];
+    status: string;
+    statuses: Record<string, string>;
+    moveTo: string;
+    noAct: string;
+    loose: string;
+    keptText: string;
+    remove: string;
+    removed: string;
+    goToScene: string;
+    provisional: string;
+    retired: string;
+    cardHint: string;
+    sequenceHint: string;
+    orderLabel: string;
+    current: string;
+    rename: string;
+    deleteTrial: string;
+    deleteNote: string;
+    trialName: (n: number) => string;
+    tryOther: string;
+    tryNote: string;
+    nameLabel: string;
+    create: string;
+    sameAsScript: string;
+    trialNote: string;
+    apply: string;
+    applied: string;
+    applyNote: string;
+    number: string;
+    willMove: (n: number) => string;
+    willRemove: (n: number) => string;
+    willAdd: (n: number) => string;
+    willReorder: string;
+    emptyAct: string;
+    emptyLoose: string;
+  };
+  people: {
+    count: (n: number) => string;
+    appears: (s: number, l: number, p: number) => string;
+    title: string;
+    wants: string;
+    needs: string;
+    notes: string;
+    wantsHint: string;
+    needsHint: string;
+    notesHint: string;
+    inFilm: string;
+    inScene: string;
+    noRole: string;
+    notYet: string;
+    seeScenes: string;
+    model: string;
+    rename: string;
+    join: string;
+    remove: string;
+    removed: (n: string) => string;
+    also: string;
+    separate: string;
+    newName: string;
+    renameLines: (n: number) => string;
+    renameHits: string;
+    renameNone: string;
+    renamed: (n: string) => string;
+    taken: (n: string) => string;
+    all: string;
+    none: string;
+    joinNote: (n: string) => string;
+    joinPick: string;
+    joined: (a: string, b: string) => string;
+    add: string;
+    addHint: string;
+    name: string;
+    create: string;
+    empty: string;
+    list: string;
+    card: string;
+    nobody: string;
+    cast: string;
+    castAdd: string;
+    castRemove: (n: string) => string;
+    focus: (n: string) => string;
+    focusEnd: string;
+    turn: string;
+    models: string;
+    journey: string;
+    modelNew: string;
+    modelSubject: string;
+    modelSubjectNote: string;
+    modelName: string;
+    modelEmpty: string;
+    modelDelete: string;
+    modelDeleted: (n: string) => string;
+    modelRename: string;
+    film: string;
+    where: string;
+    changed: string;
+    asFilm: string;
+    allAsFilm: string;
+    blank: string;
+    blankOn: string;
+    follows: string;
+    addTo: string;
+    pick: string;
+    addIdea: (n: string) => string;
+    takeOff: (n: string) => string;
+    pdf: string;
+    scene: string;
+    journeyNote: string;
+    journeyEmpty: string;
+    goScene: (n: number) => string;
+    roles: Record<Role, string>;
+    short: Record<Role, string>;
+    help: Record<Role, string>;
+    /** Saber o comunicación, deseo y poder */
+    axes: [string, string, string];
+  };
+  merge: {
+    title: string;
+    banner: (n: number) => string;
+    decide: string;
+    hide: string;
+    progress: (i: number, n: number) => string;
+    order: string;
+    projectTitle: string;
+    category: string;
+    other: string;
+    fields: Record<string, string>;
+    gone: string;
+    empty: string;
+    words: (n: number) => string;
+    keep: string;
+    accept: string;
+    both: string;
+    bothScene: string;
+    bothFile: string;
+    later: string;
+    forRest: string;
+    always: (name: string) => string;
+    confirmAlways: (name: string, n: number, changes: number) => string;
+    undo: string;
+    done: string;
+    joined: (who: string) => string;
+    left: (n: number) => string;
+    undone: string;
+    cannotUndo: string;
+    thisDevice: string;
+    folder: string;
+    otherProgram: string;
+    fileChanged: (name: string) => string;
+  };
+  lanMerge: {
+    totalNote: string;
+    oldPc: string;
+    oldPhone: string;
+    joins: string;
+    joinsLine: (phone: number, pc: number, pending: number) => string;
+    differ: (n: number) => string;
+    differNote: string;
+    reasons: Record<'otro-proyecto' | 'danado', string>;
+    choices: Record<'pc' | 'movil' | 'los-dos' | 'despues', string>;
+    all: string;
+    changed: string;
+    remade: string;
+    renamed: string;
+    later: (n: number) => string;
+    decide: string;
+  };
+  versions: {
+    title: string;
+    subtitle: string;
+    newest: string;
+    similar: (percent: number) => string;
+    remove: (n: number) => string;
+    removeForever: (n: number) => string;
+    none: string;
+    reading: (done: number, total: number) => string;
+    done: (n: number) => string;
+  };
   toasts: {
     welcomeOpened: string;
     templateOpened: (name: string, story?: string) => string;
@@ -426,6 +636,18 @@ export interface Translations {
     shortcutsUpdated: string;
     recovered: (name: string) => string;
     uiLangChanged: (langName: string) => string;
+    cardsLost: string;
+    cardsLostOnSave: string;
+    projectReplaced: string;
+    fileChanged: (name: string) => string;
+    seeBackups: string;
+    alreadyOpenOther: (name: string) => string;
+    openAsCopy: string;
+    cardsRecover: string;
+    cardsWithout: string;
+    cardsRecovered: string;
+    backupFailed: (reason: string) => string;
+    projectFileFailed: (reason: string) => string;
   };
 }
 
@@ -472,6 +694,7 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       hideSidebar: 'Ocultar panel lateral',
       showSidebar: 'Mostrar panel lateral',
       script: 'Guion',
+      board: 'Tablero',
       story: 'Historia',
       refs: 'Medias',
       titlePlaceholder: 'Título del proyecto (F2)',
@@ -536,6 +759,7 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       spellcheck: 'Diccionario e idiomas…',
       shortcuts: 'Atajos de teclado…',
       lanSync: 'Sincronización LAN…',
+      backups: 'Copias de seguridad…',
       about: 'Acerca de GuionStudio',
       update: 'Actualizar programa…',
     },
@@ -865,7 +1089,7 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       templates: {
         title: 'Elige una plantilla narrativa',
         subtitle:
-          'Inicia con un guion en blanco o usa una estructura clásica precargada con escenas, actos, logline y sinopsis.',
+          'Empieza en blanco o abre un proyecto completo de ejemplo: guion, historia, fichas de escena, personajes y modelos actanciales.',
         useBtn: 'Usar plantilla',
         exampleLabel: 'Ejemplo:',
         actsStages: (acts, stages) =>
@@ -948,6 +1172,212 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       openPage: 'Abrir la página de descargas',
       retry: 'Reintentar',
     },
+    backups: {
+      title: 'Copias de seguridad',
+      size: (size) => `ocupan ${size}`,
+      kinds: { original: 'Original anterior a la 4.0', fichas: 'Últimas fichas', version: 'Versión anterior', mezcla: 'Antes de mezclar' },
+      from: (who) => `de ${who}`,
+      open: 'Abrir',
+      remove: 'Borrar',
+      confirm: '¿Borrar esta copia? No se puede deshacer',
+      empty: 'Todavía no hay copias de este proyecto',
+      note: 'Se guardan las 5 últimas y el original. No se sincronizan.',
+      copyTitle: (title) => `${title} (copia)`,
+    },
+    board: {
+      title: 'Tablero',
+      script: 'Guion',
+      scene: (n) => `Escena ${n}`,
+      scenes: (n) => (n === 1 ? '1 escena' : `${n} escenas`),
+      pages: (n) => `${String(n).replace('.', ',')} pág.`,
+      idea: 'Idea',
+      ideaText: 'La idea',
+      ideaPlaceholder: 'Una línea basta: «Ana descubre la carta»',
+      summary: 'Resumen',
+      summaryEmpty: 'Escribe tu resumen, o deja que salga el principio de la escena',
+      notes: 'Notas',
+      notesPlaceholder: 'Lo que quieras recordar de esta escena',
+      hasNotes: 'Con notas',
+      color: 'Color',
+      noColor: 'Sin color',
+      colorNames: ['Rojo', 'Naranja', 'Amarillo', 'Verde', 'Azul', 'Morado', 'Gris'],
+      status: 'Estado',
+      statuses: { idea: 'Idea', draft: 'Borrador', done: 'Lista' },
+      moveTo: 'Mover a',
+      noAct: 'Sin acto',
+      loose: 'Sin colocar',
+      keptText: 'Ver el texto guardado',
+      remove: 'Eliminar',
+      removed: 'Tarjeta eliminada',
+      goToScene: 'Ir a la escena',
+      provisional: 'INT. POR DEFINIR - DÍA',
+      retired: 'La escena está ahora en «Sin colocar», con su texto',
+      cardHint: 'Arrastra para mover. Doble clic: ir a la escena',
+      sequenceHint: 'Arrastra para mover la secuencia con sus escenas',
+      orderLabel: 'Orden que se ve',
+      current: 'Orden actual',
+      rename: 'Cambiar el nombre',
+      deleteTrial: 'Eliminar esta prueba',
+      deleteNote: 'El guion no cambia: solo se borra este orden de prueba.',
+      trialName: (n) => `Prueba ${n}`,
+      tryOther: 'Probar otro orden',
+      tryNote: 'Mueve las tarjetas sin tocar el guion. Si te convence, lo aplicas.',
+      nameLabel: 'Nombre de la prueba',
+      create: 'Crear',
+      sameAsScript: 'Igual que el guion',
+      trialNote: 'El guion no cambia hasta que lo apliques',
+      apply: 'Aplicar al guion',
+      applied: 'El guion tiene ahora este orden',
+      applyNote: 'Se deshace con un solo «Deshacer». La prueba se conserva.',
+      number: 'Numerar',
+      willMove: (n) => (n === 1 ? '1 escena cambia de sitio' : `${n} escenas cambian de sitio`),
+      willRemove: (n) => (n === 1 ? '1 escena pasa a «Sin colocar», con su texto' : `${n} escenas pasan a «Sin colocar», con su texto`),
+      willAdd: (n) => (n === 1 ? '1 tarjeta suelta entra en el guion' : `${n} tarjetas sueltas entran en el guion`),
+      willReorder: 'Cambia el orden de actos o secuencias',
+      emptyAct: 'Arrastra aquí una escena',
+      emptyLoose: 'Trae aquí las escenas que quieras apartar, o apunta ideas. No aparecen en el guion.',
+    },
+    people: {
+      count: (n) => (n === 1 ? '1 personaje' : `${n} personajes`),
+      appears: (s, l, p) => `Sale en ${s} ${s === 1 ? 'escena' : 'escenas'} · ${l} ${l === 1 ? 'diálogo' : 'diálogos'}` + (p ? ` · sin hablar en ${p}` : ''),
+      title: 'Personajes',
+      wants: 'Quiere',
+      needs: 'Necesita',
+      notes: 'Notas',
+      wantsHint: 'Lo que persigue en la película',
+      needsHint: 'Lo que de verdad le hace falta',
+      notesHint: 'Pasado, voz, secretos…',
+      inFilm: 'En la película',
+      inScene: 'En esta escena',
+      noRole: 'Sin papel',
+      notYet: 'Aún no aparece en el guion',
+      seeScenes: 'Ver sus escenas',
+      model: 'Modelo actancial',
+      rename: 'Cambiar nombre',
+      join: 'Unir con otro',
+      remove: 'Quitar personaje',
+      removed: (n) => `Has quitado a ${n}`,
+      also: 'También escrito',
+      separate: 'Volver a separar',
+      newName: 'Nombre nuevo',
+      renameLines: (n) => `${n === 1 ? 'Su diálogo cambia' : `Sus ${n} diálogos cambian`} siempre.`,
+      renameHits: 'Marca dónde cambiarlo también en el resto del guion:',
+      renameNone: 'No se le nombra en ningún otro sitio del guion.',
+      renamed: (n) => `Ahora se llama ${n}`,
+      taken: (n) => `Ya hay un personaje que se llama ${n}. Si son la misma persona, usa «Unir con otro».`,
+      all: 'Marcar todos',
+      none: 'Quitar todos',
+      joinNote: (n) => `El que elijas pasa a ser otra forma de escribir ${n}. Se suman sus diálogos y se guarda lo escrito en las dos fichas. El guion no cambia.`,
+      joinPick: '¿Con quién?',
+      joined: (a, b) => `${a} y ${b} son ahora el mismo personaje`,
+      add: 'Personaje nuevo',
+      addHint: 'Puedes crearlo aunque todavía no hable en el guion.',
+      name: 'Nombre',
+      create: 'Crear',
+      empty: 'Aquí salen los personajes que hablan en tu guion. También puedes crear los que aún no aparecen.',
+      list: 'Lista',
+      card: 'Ficha del personaje',
+      nobody: 'Pon el cursor en un personaje o en su diálogo',
+      cast: 'Personajes',
+      castAdd: 'Añadir a quien está sin hablar…',
+      castRemove: (n) => `Quitar a ${n} de la escena`,
+      focus: (n) => `Escenas de ${n}`,
+      focusEnd: 'Ver todas',
+      turn: 'Aquí alguien cambia de función',
+      models: 'Modelos',
+      journey: 'Recorrido',
+      modelNew: 'Modelo nuevo',
+      modelSubject: '¿Quién es el sujeto?',
+      modelSubjectNote: 'El modelo se mira desde ese personaje: qué busca, quién ayuda y quién estorba.',
+      modelName: 'Nombre del modelo',
+      modelEmpty: 'El modelo actancial muestra qué función cumple cada uno: quién busca algo, quién ayuda y quién lo impide. Empieza por tu protagonista.',
+      modelDelete: 'Quitar modelo',
+      modelDeleted: (n) => `Has quitado el modelo ${n}`,
+      modelRename: 'Cambiar el nombre del modelo',
+      film: 'Toda la película',
+      where: 'Dónde',
+      changed: 'Cambia aquí',
+      asFilm: 'Como en la película',
+      allAsFilm: 'Dejar toda la escena como en la película',
+      blank: 'Empezar desde cero',
+      blankOn: 'Esta escena no sigue a la película',
+      follows: 'Esta escena sigue a la película. Lo que cambies aquí solo cambia aquí.',
+      addTo: 'Añadir',
+      pick: 'Personaje o idea',
+      addIdea: (n) => `Añadir la idea «${n}»`,
+      takeOff: (n) => `Quitar ${n}`,
+      pdf: 'Guardar PDF',
+      scene: 'Escena',
+      journeyNote: 'En amarillo, donde cumple otra función que en su escena anterior. Pulsa una casilla para ir a la escena.',
+      journeyEmpty: 'Pon a alguien en el modelo y aquí verás su función escena a escena.',
+      goScene: (n) => `Ir a la escena ${n}`,
+      roles: { sender: 'Destinador', object: 'Objeto', receiver: 'Destinatario', helper: 'Ayudante', subject: 'Sujeto', opponent: 'Oponente' },
+      short: { sender: 'Dr', object: 'Ob', receiver: 'Do', helper: 'Ay', subject: 'S', opponent: 'Op' },
+      help: { sender: 'Quien o lo que empuja a actuar', object: 'Lo que se busca', receiver: 'Quien se beneficia si se consigue', helper: 'Quien o lo que lo favorece', subject: 'Quien busca el objeto', opponent: 'Quien o lo que lo impide' },
+      axes: ['Eje del saber o la comunicación', 'Eje del deseo', 'Eje del poder'],
+    },
+    merge: {
+      title: 'Elegir versión',
+      banner: (n) => n === 1 ? 'Hay 1 decisión pendiente: algo cambió en dos sitios a la vez' : `Hay ${n} decisiones pendientes: algo cambió en dos sitios a la vez`,
+      decide: 'Decidir',
+      hide: 'Ahora no',
+      progress: (i, n) => `${i} de ${n}`,
+      order: 'Orden de las escenas',
+      projectTitle: 'Título del proyecto',
+      category: 'Color de resaltado',
+      other: 'Otro dato',
+      fields: { wants: 'Quiere', needs: 'Necesita', name: 'Nombre', notes: 'Notas', summary: 'Resumen', color: 'Color', status: 'Estado', guionista: 'Guionista', version: 'Versión', fecha: 'Fecha', productora: 'Productora', metraje: 'Tipo de metraje' },
+      gone: 'Aquí se borró',
+      empty: 'Vacío',
+      words: (n) => n === 1 ? '1 palabra' : `${n} palabras`,
+      keep: 'Quedarme con esta',
+      accept: 'Dejarla borrada',
+      both: 'Quedarme con las dos',
+      bothScene: 'La segunda se guarda en «Sin colocar», fuera del guion.',
+      bothFile: 'Se guardará lo tuyo en un archivo nuevo.',
+      later: 'Decidir después',
+      forRest: 'Para todo lo que falta:',
+      always: (name) => `Siempre ${name}`,
+      confirmAlways: (name, n, changes) => `${name}: ${n === 1 ? '1 decisión' : `${n} decisiones`}, ${changes === 1 ? '1 cambia' : `${changes} cambian`} lo que hay ahora. ¿Seguir?`,
+      undo: 'Deshacer la última',
+      done: 'No queda nada por decidir.',
+      joined: (who) => `Se han juntado los cambios de ${who}.`,
+      left: (n) => n === 1 ? 'Queda 1 por decidir.' : `Quedan ${n} por decidir.`,
+      undone: 'Se ha deshecho la mezcla.',
+      cannotUndo: 'Has seguido escribiendo: la versión de antes está en «Copias de seguridad».',
+      thisDevice: 'Este equipo',
+      folder: 'Carpeta madre',
+      otherProgram: 'Otro programa',
+      fileChanged: (name) => `«${name}» ha cambiado con otro programa.`,
+    },
+    lanMerge: {
+      totalNote: 'Junta lo que ha cambiado en los dos; lo dudoso te lo pregunta',
+      oldPc: 'Este PC tiene una versión anterior a la 4.0. Se puede sincronizar, pero no abras y guardes allí el proyecto: se perderían las fichas.',
+      oldPhone: 'Este móvil tiene una versión anterior a la 4.0: se copiará sin juntar los cambios. Lo que se sustituya se guarda antes.',
+      joins: 'Se juntan',
+      joinsLine: (phone, pc, pending) => `Del móvil: ${phone} · del PC: ${pc}${pending ? ` · por decidir: ${pending}` : ''}`,
+      differ: (n) => n === 1 ? '1 archivo es distinto en los dos equipos' : `${n} archivos son distintos en los dos equipos`,
+      differNote: 'Elige con cuál te quedas. Sin elegir, no se toca ninguno.',
+      reasons: { 'otro-proyecto': 'son proyectos distintos con el mismo nombre', danado: 'uno de los dos no se puede leer' },
+      choices: { pc: 'PC', movil: 'Móvil', 'los-dos': 'Los dos', despues: 'Después' },
+      all: 'Para todos:',
+      changed: 'ha cambiado',
+      remade: 'se rehace',
+      renamed: 'cambia de nombre',
+      later: (n) => n === 1 ? 'Queda 1 archivo por elegir: se preguntará la próxima vez.' : `Quedan ${n} archivos por elegir: se preguntará la próxima vez.`,
+      decide: 'Abre el proyecto y pulsa «Decidir» para elegir lo que falta, en este equipo o en el otro.',
+    },
+    versions: {
+      title: 'Limpiar versiones',
+      subtitle: 'Versiones muy parecidas del mismo documento. Deja marcadas las que quieras conservar.',
+      newest: 'la más nueva',
+      similar: (percent) => `${percent} % igual que la más nueva`,
+      remove: (n) => `Mover a la papelera (${n})`,
+      removeForever: (n) => `Borrar para siempre (${n})`,
+      none: 'No hay versiones parecidas.',
+      reading: (done, total) => `Leyendo archivos: ${done} de ${total}…`,
+      done: (n) => n === 1 ? 'Se ha quitado 1 versión.' : `Se han quitado ${n} versiones.`,
+    },
     toasts: {
       welcomeOpened: 'Se abrió el ejemplo de Shrek con 3 actos y las 12 etapas del viaje del héroe.',
       templateOpened: (name, story) =>
@@ -968,6 +1398,18 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       shortcutsUpdated: 'Atajos de teclado actualizados.',
       recovered: (name) => `Se recuperó «${name}».`,
       uiLangChanged: (langName) => `Idioma de la interfaz cambiado a ${langName}.`,
+      cardsLost: 'Este proyecto tenía fichas que ya no están. ¿Las recuperas?',
+      cardsLostOnSave: 'Este proyecto tenía fichas que ya no están. Hasta que elijas, no se guarda en la Carpeta madre. ¿Las recuperas?',
+      projectReplaced: 'La Carpeta madre tenía otra versión de este proyecto. Se ha guardado el tuyo y queda una copia de la otra.',
+      fileChanged: (name) => `Alguien ha puesto otro proyecto en «${name}». No se ha tocado: guarda el tuyo con otro nombre.`,
+      seeBackups: 'Ver copias',
+      alreadyOpenOther: (name) => `«${name}» ya está abierto, pero este archivo es distinto.`,
+      openAsCopy: 'Abrir como copia',
+      cardsRecover: 'Recuperar',
+      cardsWithout: 'Seguir sin ellas',
+      cardsRecovered: 'Fichas recuperadas.',
+      backupFailed: (reason) => `No se pudo hacer la copia de seguridad: ${reason}`,
+      projectFileFailed: (reason) => `El proyecto no se guardó en la Carpeta madre: ${reason}`,
     },
   },
 
@@ -1013,6 +1455,7 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       hideSidebar: 'Hide sidebar',
       showSidebar: 'Show sidebar',
       script: 'Script',
+      board: 'Board',
       story: 'Story',
       refs: 'Media',
       titlePlaceholder: 'Project title (F2)',
@@ -1077,6 +1520,7 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       spellcheck: 'Dictionaries & languages…',
       shortcuts: 'Keyboard shortcuts…',
       lanSync: 'LAN sync…',
+      backups: 'Backup copies…',
       about: 'About GuionStudio',
       update: 'Update app…',
     },
@@ -1406,7 +1850,7 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       templates: {
         title: 'Choose a narrative template',
         subtitle:
-          'Start with a blank script or pick a classic story structure preloaded with acts, scenes, logline, and synopsis.',
+          'Start blank or open a complete sample project: script, story, scene cards, characters and actantial models. The samples are in Spanish.',
         useBtn: 'Use template',
         exampleLabel: 'Example:',
         actsStages: (acts, stages) =>
@@ -1488,6 +1932,212 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       openPage: 'Open the downloads page',
       retry: 'Try again',
     },
+    backups: {
+      title: 'Backup copies',
+      size: (size) => `using ${size}`,
+      kinds: { original: 'Original from before 4.0', fichas: 'Latest scene cards', version: 'Previous version', mezcla: 'Before merging' },
+      from: (who) => `from ${who}`,
+      open: 'Open',
+      remove: 'Delete',
+      confirm: 'Delete this copy? This cannot be undone',
+      empty: 'There are no copies of this project yet',
+      note: 'The 5 most recent copies and the original are kept. They are not synced.',
+      copyTitle: (title) => `${title} (copy)`,
+    },
+    board: {
+      title: 'Board',
+      script: 'Script',
+      scene: (n) => `Scene ${n}`,
+      scenes: (n) => (n === 1 ? '1 scene' : `${n} scenes`),
+      pages: (n) => `${String(n)} pp.`,
+      idea: 'Idea',
+      ideaText: 'The idea',
+      ideaPlaceholder: 'One line is enough: “Ana finds the letter”',
+      summary: 'Summary',
+      summaryEmpty: 'Write your own summary, or leave the start of the scene',
+      notes: 'Notes',
+      notesPlaceholder: 'Anything you want to remember about this scene',
+      hasNotes: 'Has notes',
+      color: 'Color',
+      noColor: 'No color',
+      colorNames: ['Red', 'Orange', 'Yellow', 'Green', 'Blue', 'Purple', 'Gray'],
+      status: 'Status',
+      statuses: { idea: 'Idea', draft: 'Draft', done: 'Ready' },
+      moveTo: 'Move to',
+      noAct: 'No act',
+      loose: 'Unplaced',
+      keptText: 'See the saved text',
+      remove: 'Delete',
+      removed: 'Card deleted',
+      goToScene: 'Go to scene',
+      provisional: 'INT. TO BE DEFINED - DAY',
+      retired: 'The scene is now in “Unplaced”, with its text',
+      cardHint: 'Drag to move. Double click: go to the scene',
+      sequenceHint: 'Drag to move the sequence with its scenes',
+      orderLabel: 'Order shown',
+      current: 'Current order',
+      rename: 'Rename',
+      deleteTrial: 'Delete this trial',
+      deleteNote: 'The script does not change: only this trial order is deleted.',
+      trialName: (n) => `Trial ${n}`,
+      tryOther: 'Try another order',
+      tryNote: 'Move the cards without touching the script. If you like it, apply it.',
+      nameLabel: 'Trial name',
+      create: 'Create',
+      sameAsScript: 'Same as the script',
+      trialNote: 'The script does not change until you apply it',
+      apply: 'Apply to script',
+      applied: 'The script now has this order',
+      applyNote: 'A single “Undo” reverts it. The trial is kept.',
+      number: 'Number',
+      willMove: (n) => (n === 1 ? '1 scene changes place' : `${n} scenes change place`),
+      willRemove: (n) => (n === 1 ? '1 scene moves to “Unplaced”, with its text' : `${n} scenes move to “Unplaced”, with their text`),
+      willAdd: (n) => (n === 1 ? '1 loose card enters the script' : `${n} loose cards enter the script`),
+      willReorder: 'The order of acts or sequences changes',
+      emptyAct: 'Drag a scene here',
+      emptyLoose: 'Bring here the scenes you want to set aside, or jot down ideas. They do not appear in the script.',
+    },
+    people: {
+      count: (n) => (n === 1 ? '1 character' : `${n} characters`),
+      appears: (s, l, p) => `In ${s} ${s === 1 ? 'scene' : 'scenes'} · ${l} ${l === 1 ? 'line' : 'lines'} of dialogue` + (p ? ` · silent in ${p}` : ''),
+      title: 'Characters',
+      wants: 'Wants',
+      needs: 'Needs',
+      notes: 'Notes',
+      wantsHint: 'What they pursue in the film',
+      needsHint: 'What they truly need',
+      notesHint: 'Past, voice, secrets…',
+      inFilm: 'In the film',
+      inScene: 'In this scene',
+      noRole: 'No role',
+      notYet: 'Not in the script yet',
+      seeScenes: 'See their scenes',
+      model: 'Actantial model',
+      rename: 'Rename',
+      join: 'Join with another',
+      remove: 'Remove character',
+      removed: (n) => `${n} removed`,
+      also: 'Also written as',
+      separate: 'Separate again',
+      newName: 'New name',
+      renameLines: (n) => `${n === 1 ? 'Their dialogue cue always changes' : `Their ${n} dialogue cues always change`}.`,
+      renameHits: 'Tick where else to change it in the script:',
+      renameNone: 'They are not mentioned anywhere else in the script.',
+      renamed: (n) => `Now called ${n}`,
+      taken: (n) => `There is already a character called ${n}. If they are the same person, use “Join with another”.`,
+      all: 'Tick all',
+      none: 'Untick all',
+      joinNote: (n) => `The one you choose becomes another way of writing ${n}. Their dialogue is added up and what you wrote on both cards is kept. The script does not change.`,
+      joinPick: 'With whom?',
+      joined: (a, b) => `${a} and ${b} are now the same character`,
+      add: 'New character',
+      addHint: 'You can create them even if they do not speak in the script yet.',
+      name: 'Name',
+      create: 'Create',
+      empty: 'The characters who speak in your script appear here. You can also create those who are not in it yet.',
+      list: 'List',
+      card: 'Character card',
+      nobody: 'Place the cursor on a character or their dialogue',
+      cast: 'Characters',
+      castAdd: 'Add someone who is there but silent…',
+      castRemove: (n) => `Remove ${n} from the scene`,
+      focus: (n) => `${n}’s scenes`,
+      focusEnd: 'Show all',
+      turn: 'Someone changes function here',
+      models: 'Models',
+      journey: 'Journey',
+      modelNew: 'New model',
+      modelSubject: 'Who is the subject?',
+      modelSubjectNote: 'The model is seen from that character: what they seek, who helps and who stands in the way.',
+      modelName: 'Model name',
+      modelEmpty: 'The actantial model shows what function each one has: who seeks something, who helps and who prevents it. Start with your protagonist.',
+      modelDelete: 'Remove model',
+      modelDeleted: (n) => `Model ${n} removed`,
+      modelRename: 'Rename the model',
+      film: 'The whole film',
+      where: 'Where',
+      changed: 'Changes here',
+      asFilm: 'Same as the film',
+      allAsFilm: 'Make the whole scene follow the film',
+      blank: 'Start from scratch',
+      blankOn: 'This scene does not follow the film',
+      follows: 'This scene follows the film. What you change here only changes here.',
+      addTo: 'Add',
+      pick: 'Character or idea',
+      addIdea: (n) => `Add the idea “${n}”`,
+      takeOff: (n) => `Remove ${n}`,
+      pdf: 'Save PDF',
+      scene: 'Scene',
+      journeyNote: 'In yellow, where they have a different function from their previous scene. Click a cell to go to the scene.',
+      journeyEmpty: 'Put someone in the model and you will see their function here, scene by scene.',
+      goScene: (n) => `Go to scene ${n}`,
+      roles: { sender: 'Sender', object: 'Object', receiver: 'Receiver', helper: 'Helper', subject: 'Subject', opponent: 'Opponent' },
+      short: { sender: 'Se', object: 'Ob', receiver: 'Re', helper: 'He', subject: 'Su', opponent: 'Op' },
+      help: { sender: 'Who or what sets it in motion', object: 'What is sought', receiver: 'Who gains if it is achieved', helper: 'Who or what helps', subject: 'The one who seeks the object', opponent: 'Who or what prevents it' },
+      axes: ['Axis of knowledge or communication', 'Axis of desire', 'Axis of power'],
+    },
+    merge: {
+      title: 'Choose a version',
+      banner: (n) => n === 1 ? 'There is 1 pending decision: something changed in two places at once' : `There are ${n} pending decisions: something changed in two places at once`,
+      decide: 'Decide',
+      hide: 'Not now',
+      progress: (i, n) => `${i} of ${n}`,
+      order: 'Scene order',
+      projectTitle: 'Project title',
+      category: 'Highlight color',
+      other: 'Other data',
+      fields: { wants: 'Wants', needs: 'Needs', name: 'Name', notes: 'Notes', summary: 'Summary', color: 'Color', status: 'Status', guionista: 'Writer', version: 'Version', fecha: 'Date', productora: 'Production company', metraje: 'Format' },
+      gone: 'Deleted here',
+      empty: 'Empty',
+      words: (n) => n === 1 ? '1 word' : `${n} words`,
+      keep: 'Keep this one',
+      accept: 'Leave it deleted',
+      both: 'Keep both',
+      bothScene: 'The second one goes to “Unplaced”, outside the script.',
+      bothFile: 'Yours will be saved as a new file.',
+      later: 'Decide later',
+      forRest: 'For everything left:',
+      always: (name) => `Always ${name}`,
+      confirmAlways: (name, n, changes) => `${name}: ${n === 1 ? '1 decision' : `${n} decisions`}, ${changes === 1 ? '1 changes' : `${changes} change`} what is there now. Continue?`,
+      undo: 'Undo last',
+      done: 'Nothing left to decide.',
+      joined: (who) => `Changes from ${who} have been merged.`,
+      left: (n) => n === 1 ? '1 left to decide.' : `${n} left to decide.`,
+      undone: 'The merge has been undone.',
+      cannotUndo: 'You kept writing: the earlier version is in “Backup copies”.',
+      thisDevice: 'This device',
+      folder: 'Main folder',
+      otherProgram: 'Another program',
+      fileChanged: (name) => `“${name}” was changed by another program.`,
+    },
+    lanMerge: {
+      totalNote: 'Merges what changed on both; asks you when in doubt',
+      oldPc: 'This PC has a version older than 4.0. You can sync, but do not open and save the project there: the scene cards would be lost.',
+      oldPhone: 'This phone has a version older than 4.0: files will be copied without merging changes. Anything replaced is saved first.',
+      joins: 'Merging',
+      joinsLine: (phone, pc, pending) => `From phone: ${phone} · from PC: ${pc}${pending ? ` · to decide: ${pending}` : ''}`,
+      differ: (n) => n === 1 ? '1 file is different on each device' : `${n} files are different on each device`,
+      differNote: 'Choose which one to keep. If you do not choose, neither is touched.',
+      reasons: { 'otro-proyecto': 'they are different projects with the same name', danado: 'one of them cannot be read' },
+      choices: { pc: 'PC', movil: 'Phone', 'los-dos': 'Both', despues: 'Later' },
+      all: 'For all:',
+      changed: 'changed',
+      remade: 'rebuilt',
+      renamed: 'renamed',
+      later: (n) => n === 1 ? '1 file left to choose: you will be asked next time.' : `${n} files left to choose: you will be asked next time.`,
+      decide: 'Open the project and press “Decide” to choose what is left, on this device or the other.',
+    },
+    versions: {
+      title: 'Clean up versions',
+      subtitle: 'Very similar versions of the same document. Leave ticked the ones you want to keep.',
+      newest: 'the newest',
+      similar: (percent) => `${percent}% the same as the newest`,
+      remove: (n) => `Move to trash (${n})`,
+      removeForever: (n) => `Delete forever (${n})`,
+      none: 'There are no similar versions.',
+      reading: (done, total) => `Reading files: ${done} of ${total}…`,
+      done: (n) => n === 1 ? '1 version removed.' : `${n} versions removed.`,
+    },
     toasts: {
       welcomeOpened: 'Opened the Shrek example with 3 acts and all 12 Hero’s Journey stages.',
       templateOpened: (name, story) =>
@@ -1506,6 +2156,18 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       shortcutsUpdated: 'Keyboard shortcuts updated.',
       recovered: (name) => `Recovered “${name}”.`,
       uiLangChanged: (langName) => `Interface language switched to ${langName}.`,
+      cardsLost: 'This project had scene cards that are now missing. Recover them?',
+      cardsLostOnSave: 'This project had scene cards that are now missing. It will not be saved in the main folder until you choose. Recover them?',
+      projectReplaced: 'The main folder had another version of this project. Yours was saved and a copy of the other one was kept.',
+      fileChanged: (name) => `Another project is now in “${name}”. It was left as it is: save yours under another name.`,
+      seeBackups: 'See copies',
+      alreadyOpenOther: (name) => `“${name}” is already open, but this file is different.`,
+      openAsCopy: 'Open as a copy',
+      cardsRecover: 'Recover',
+      cardsWithout: 'Continue without them',
+      cardsRecovered: 'Scene cards recovered.',
+      backupFailed: (reason) => `Could not make the backup copy: ${reason}`,
+      projectFileFailed: (reason) => `The project was not saved in the main folder: ${reason}`,
     },
   },
 
@@ -1551,6 +2213,7 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       hideSidebar: 'Masquer le panneau latéral',
       showSidebar: 'Afficher le panneau latéral',
       script: 'Scénario',
+      board: 'Tableau',
       story: 'Histoire',
       refs: 'Médias',
       titlePlaceholder: 'Titre du projet (F2)',
@@ -1615,6 +2278,7 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       spellcheck: 'Dictionnaires et langues…',
       shortcuts: 'Raccourcis clavier…',
       lanSync: 'Synchronisation LAN…',
+      backups: 'Copies de sécurité…',
       about: 'À propos de GuionStudio',
       update: 'Mettre à jour…',
     },
@@ -1944,7 +2608,7 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       templates: {
         title: 'Choisir un modèle narratif',
         subtitle:
-          'Démarrez avec un scénario vierge ou une structure classique préremplie avec actes, scènes, logline et synopsis.',
+          'Partez de zéro ou ouvrez un projet d’exemple complet : scénario, histoire, fiches de scène, personnages et modèles actantiels. Les exemples sont en espagnol.',
         useBtn: 'Utiliser ce modèle',
         exampleLabel: 'Exemple :',
         actsStages: (acts, stages) =>
@@ -2026,6 +2690,212 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       openPage: 'Ouvrir la page de téléchargement',
       retry: 'Réessayer',
     },
+    backups: {
+      title: 'Copies de sécurité',
+      size: (size) => `${size} utilisés`,
+      kinds: { original: 'Original d’avant la 4.0', fichas: 'Dernières fiches', version: 'Version précédente', mezcla: 'Avant la fusion' },
+      from: (who) => `de ${who}`,
+      open: 'Ouvrir',
+      remove: 'Supprimer',
+      confirm: 'Supprimer cette copie ? Action irréversible',
+      empty: 'Aucune copie de ce projet pour l’instant',
+      note: 'Les 5 dernières copies et l’original sont conservés. Ils ne sont pas synchronisés.',
+      copyTitle: (title) => `${title} (copie)`,
+    },
+    board: {
+      title: 'Tableau',
+      script: 'Scénario',
+      scene: (n) => `Scène ${n}`,
+      scenes: (n) => (n === 1 ? '1 scène' : `${n} scènes`),
+      pages: (n) => `${String(n).replace('.', ',')} p.`,
+      idea: 'Idée',
+      ideaText: 'L’idée',
+      ideaPlaceholder: 'Une ligne suffit : « Ana découvre la lettre »',
+      summary: 'Résumé',
+      summaryEmpty: 'Écrivez votre résumé, ou laissez le début de la scène',
+      notes: 'Notes',
+      notesPlaceholder: 'Ce que vous voulez retenir de cette scène',
+      hasNotes: 'Avec notes',
+      color: 'Couleur',
+      noColor: 'Sans couleur',
+      colorNames: ['Rouge', 'Orange', 'Jaune', 'Vert', 'Bleu', 'Violet', 'Gris'],
+      status: 'État',
+      statuses: { idea: 'Idée', draft: 'Brouillon', done: 'Prête' },
+      moveTo: 'Déplacer vers',
+      noAct: 'Sans acte',
+      loose: 'Non placées',
+      keptText: 'Voir le texte conservé',
+      remove: 'Supprimer',
+      removed: 'Carte supprimée',
+      goToScene: 'Aller à la scène',
+      provisional: 'INT. À DÉFINIR - JOUR',
+      retired: 'La scène est maintenant dans « Non placées », avec son texte',
+      cardHint: 'Glissez pour déplacer. Double-clic : aller à la scène',
+      sequenceHint: 'Glissez pour déplacer la séquence avec ses scènes',
+      orderLabel: 'Ordre affiché',
+      current: 'Ordre actuel',
+      rename: 'Renommer',
+      deleteTrial: 'Supprimer cet essai',
+      deleteNote: 'Le scénario ne change pas : seul cet ordre d’essai est supprimé.',
+      trialName: (n) => `Essai ${n}`,
+      tryOther: 'Essayer un autre ordre',
+      tryNote: 'Déplacez les cartes sans toucher au scénario. Si cela vous plaît, appliquez-le.',
+      nameLabel: 'Nom de l’essai',
+      create: 'Créer',
+      sameAsScript: 'Identique au scénario',
+      trialNote: 'Le scénario ne change pas avant de l’appliquer',
+      apply: 'Appliquer au scénario',
+      applied: 'Le scénario a maintenant cet ordre',
+      applyNote: 'Un seul « Annuler » suffit pour revenir. L’essai est conservé.',
+      number: 'Numéroter',
+      willMove: (n) => (n === 1 ? '1 scène change de place' : `${n} scènes changent de place`),
+      willRemove: (n) => (n === 1 ? '1 scène passe dans « Non placées », avec son texte' : `${n} scènes passent dans « Non placées », avec leur texte`),
+      willAdd: (n) => (n === 1 ? '1 carte libre entre dans le scénario' : `${n} cartes libres entrent dans le scénario`),
+      willReorder: 'L’ordre des actes ou séquences change',
+      emptyAct: 'Glissez une scène ici',
+      emptyLoose: 'Mettez ici les scènes à écarter, ou notez des idées. Elles n’apparaissent pas dans le scénario.',
+    },
+    people: {
+      count: (n) => (n === 1 ? '1 personnage' : `${n} personnages`),
+      appears: (s, l, p) => `Dans ${s} ${s === 1 ? 'scène' : 'scènes'} · ${l} ${l === 1 ? 'réplique' : 'répliques'}` + (p ? ` · sans parler dans ${p}` : ''),
+      title: 'Personnages',
+      wants: 'Veut',
+      needs: 'A besoin de',
+      notes: 'Notes',
+      wantsHint: 'Ce qu’il ou elle poursuit dans le film',
+      needsHint: 'Ce qui lui manque vraiment',
+      notesHint: 'Passé, voix, secrets…',
+      inFilm: 'Dans le film',
+      inScene: 'Dans cette scène',
+      noRole: 'Sans rôle',
+      notYet: 'Pas encore dans le scénario',
+      seeScenes: 'Voir ses scènes',
+      model: 'Modèle actantiel',
+      rename: 'Renommer',
+      join: 'Réunir avec un autre',
+      remove: 'Retirer le personnage',
+      removed: (n) => `${n} a été retiré`,
+      also: 'Aussi écrit',
+      separate: 'Séparer à nouveau',
+      newName: 'Nouveau nom',
+      renameLines: (n) => `${n === 1 ? 'Sa réplique change' : `Ses ${n} répliques changent`} toujours.`,
+      renameHits: 'Cochez où le changer aussi dans le reste du scénario :',
+      renameNone: 'Ce nom n’apparaît nulle part ailleurs dans le scénario.',
+      renamed: (n) => `S’appelle maintenant ${n}`,
+      taken: (n) => `Un personnage s’appelle déjà ${n}. S’il s’agit de la même personne, utilisez « Réunir avec un autre ».`,
+      all: 'Tout cocher',
+      none: 'Tout décocher',
+      joinNote: (n) => `Celui que vous choisissez devient une autre façon d’écrire ${n}. Leurs répliques s’additionnent et ce qui est écrit sur les deux fiches est gardé. Le scénario ne change pas.`,
+      joinPick: 'Avec qui ?',
+      joined: (a, b) => `${a} et ${b} sont maintenant le même personnage`,
+      add: 'Nouveau personnage',
+      addHint: 'Vous pouvez le créer même s’il ne parle pas encore dans le scénario.',
+      name: 'Nom',
+      create: 'Créer',
+      empty: 'Les personnages qui parlent dans votre scénario apparaissent ici. Vous pouvez aussi créer ceux qui n’y sont pas encore.',
+      list: 'Liste',
+      card: 'Fiche du personnage',
+      nobody: 'Placez le curseur sur un personnage ou sa réplique',
+      cast: 'Personnages',
+      castAdd: 'Ajouter quelqu’un qui est là sans parler…',
+      castRemove: (n) => `Retirer ${n} de la scène`,
+      focus: (n) => `Scènes de ${n}`,
+      focusEnd: 'Tout voir',
+      turn: 'Ici, quelqu’un change de fonction',
+      models: 'Modèles',
+      journey: 'Parcours',
+      modelNew: 'Nouveau modèle',
+      modelSubject: 'Qui est le sujet ?',
+      modelSubjectNote: 'Le modèle se regarde depuis ce personnage : ce qu’il cherche, qui l’aide et qui le gêne.',
+      modelName: 'Nom du modèle',
+      modelEmpty: 'Le modèle actantiel montre la fonction de chacun : qui cherche quelque chose, qui aide et qui empêche. Commencez par votre protagoniste.',
+      modelDelete: 'Retirer le modèle',
+      modelDeleted: (n) => `Modèle ${n} retiré`,
+      modelRename: 'Renommer le modèle',
+      film: 'Tout le film',
+      where: 'Où',
+      changed: 'Change ici',
+      asFilm: 'Comme dans le film',
+      allAsFilm: 'Laisser toute la scène comme dans le film',
+      blank: 'Partir de zéro',
+      blankOn: 'Cette scène ne suit pas le film',
+      follows: 'Cette scène suit le film. Ce que vous changez ici ne change qu’ici.',
+      addTo: 'Ajouter',
+      pick: 'Personnage ou idée',
+      addIdea: (n) => `Ajouter l’idée « ${n} »`,
+      takeOff: (n) => `Retirer ${n}`,
+      pdf: 'Enregistrer en PDF',
+      scene: 'Scène',
+      journeyNote: 'En jaune, là où sa fonction diffère de sa scène précédente. Cliquez sur une case pour aller à la scène.',
+      journeyEmpty: 'Mettez quelqu’un dans le modèle et vous verrez ici sa fonction, scène par scène.',
+      goScene: (n) => `Aller à la scène ${n}`,
+      roles: { sender: 'Destinateur', object: 'Objet', receiver: 'Destinataire', helper: 'Adjuvant', subject: 'Sujet', opponent: 'Opposant' },
+      short: { sender: 'Dr', object: 'Ob', receiver: 'De', helper: 'Ad', subject: 'S', opponent: 'Op' },
+      help: { sender: 'Qui ou quoi met en mouvement', object: 'Ce qui est recherché', receiver: 'Qui y gagne si c’est obtenu', helper: 'Qui ou quoi aide', subject: 'Qui cherche l’objet', opponent: 'Qui ou quoi empêche' },
+      axes: ['Axe du savoir ou de la communication', 'Axe du désir', 'Axe du pouvoir'],
+    },
+    merge: {
+      title: 'Choisir une version',
+      banner: (n) => n === 1 ? 'Il y a 1 décision en attente : quelque chose a changé à deux endroits' : `Il y a ${n} décisions en attente : quelque chose a changé à deux endroits`,
+      decide: 'Décider',
+      hide: 'Pas maintenant',
+      progress: (i, n) => `${i} sur ${n}`,
+      order: 'Ordre des scènes',
+      projectTitle: 'Titre du projet',
+      category: 'Couleur de surlignage',
+      other: 'Autre donnée',
+      fields: { wants: 'Veut', needs: 'A besoin de', name: 'Nom', notes: 'Notes', summary: 'Résumé', color: 'Couleur', status: 'État', guionista: 'Scénariste', version: 'Version', fecha: 'Date', productora: 'Production', metraje: 'Format' },
+      gone: 'Supprimée ici',
+      empty: 'Vide',
+      words: (n) => n === 1 ? '1 mot' : `${n} mots`,
+      keep: 'Garder celle-ci',
+      accept: 'La laisser supprimée',
+      both: 'Garder les deux',
+      bothScene: 'La seconde va dans « Non placées », hors du scénario.',
+      bothFile: 'La vôtre sera enregistrée dans un nouveau fichier.',
+      later: 'Décider plus tard',
+      forRest: 'Pour tout ce qui reste :',
+      always: (name) => `Toujours ${name}`,
+      confirmAlways: (name, n, changes) => `${name} : ${n === 1 ? '1 décision' : `${n} décisions`}, dont ${changes} qui ${changes === 1 ? 'change' : 'changent'} l’état actuel. Continuer ?`,
+      undo: 'Annuler la dernière',
+      done: 'Il ne reste rien à décider.',
+      joined: (who) => `Les changements de ${who} ont été réunis.`,
+      left: (n) => n === 1 ? 'Il reste 1 décision.' : `Il reste ${n} décisions.`,
+      undone: 'La fusion a été annulée.',
+      cannotUndo: 'Vous avez continué à écrire : la version précédente est dans « Copies de sauvegarde ».',
+      thisDevice: 'Cet appareil',
+      folder: 'Dossier principal',
+      otherProgram: 'Un autre programme',
+      fileChanged: (name) => `« ${name} » a été modifié par un autre programme.`,
+    },
+    lanMerge: {
+      totalNote: 'Réunit ce qui a changé des deux côtés ; demande en cas de doute',
+      oldPc: 'Ce PC a une version antérieure à la 4.0. Vous pouvez synchroniser, mais n’y ouvrez et n’y enregistrez pas le projet : les fiches seraient perdues.',
+      oldPhone: 'Ce mobile a une version antérieure à la 4.0 : la copie se fera sans réunir les changements. Ce qui est remplacé est d’abord sauvegardé.',
+      joins: 'Fusion',
+      joinsLine: (phone, pc, pending) => `Du mobile : ${phone} · du PC : ${pc}${pending ? ` · à décider : ${pending}` : ''}`,
+      differ: (n) => n === 1 ? '1 fichier est différent sur les deux appareils' : `${n} fichiers sont différents sur les deux appareils`,
+      differNote: 'Choisissez lequel garder. Sans choix, aucun n’est modifié.',
+      reasons: { 'otro-proyecto': 'ce sont deux projets différents du même nom', danado: 'l’un des deux est illisible' },
+      choices: { pc: 'PC', movil: 'Mobile', 'los-dos': 'Les deux', despues: 'Plus tard' },
+      all: 'Pour tous :',
+      changed: 'modifié',
+      remade: 'refait',
+      renamed: 'renommé',
+      later: (n) => n === 1 ? 'Il reste 1 fichier à choisir : la question reviendra.' : `Il reste ${n} fichiers à choisir : la question reviendra.`,
+      decide: 'Ouvrez le projet et appuyez sur « Décider » pour choisir ce qui reste, sur cet appareil ou sur l’autre.',
+    },
+    versions: {
+      title: 'Nettoyer les versions',
+      subtitle: 'Versions très proches du même document. Laissez cochées celles que vous voulez garder.',
+      newest: 'la plus récente',
+      similar: (percent) => `${percent} % identique à la plus récente`,
+      remove: (n) => `Mettre à la corbeille (${n})`,
+      removeForever: (n) => `Supprimer définitivement (${n})`,
+      none: 'Aucune version proche.',
+      reading: (done, total) => `Lecture des fichiers : ${done} sur ${total}…`,
+      done: (n) => n === 1 ? '1 version retirée.' : `${n} versions retirées.`,
+    },
     toasts: {
       welcomeOpened: 'Exemple de Shrek ouvert avec 3 actes et les 12 étapes du voyage du héros.',
       templateOpened: (name, story) =>
@@ -2046,6 +2916,18 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       shortcutsUpdated: 'Raccourcis clavier mis à jour.',
       recovered: (name) => `« ${name} » récupéré.`,
       uiLangChanged: (langName) => `Langue de l’interface changée en ${langName}.`,
+      cardsLost: 'Ce projet avait des fiches de scène qui ont disparu. Les récupérer ?',
+      cardsLostOnSave: 'Ce projet avait des fiches qui ont disparu. Il ne sera pas enregistré dans le dossier principal tant que vous n’aurez pas choisi. Les récupérer ?',
+      projectReplaced: 'Le dossier principal contenait une autre version de ce projet. La vôtre est enregistrée et une copie de l’autre est conservée.',
+      fileChanged: (name) => `Un autre projet se trouve maintenant dans « ${name} ». Il n’a pas été modifié : enregistrez le vôtre sous un autre nom.`,
+      seeBackups: 'Voir les copies',
+      alreadyOpenOther: (name) => `« ${name} » est déjà ouvert, mais ce fichier est différent.`,
+      openAsCopy: 'Ouvrir comme copie',
+      cardsRecover: 'Récupérer',
+      cardsWithout: 'Continuer sans elles',
+      cardsRecovered: 'Fiches récupérées.',
+      backupFailed: (reason) => `Impossible de faire la copie de sécurité : ${reason}`,
+      projectFileFailed: (reason) => `Le projet n’a pas été enregistré dans le dossier principal : ${reason}`,
     },
   },
 
@@ -2091,6 +2973,7 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       hideSidebar: 'Ocultar painel lateral',
       showSidebar: 'Mostrar painel lateral',
       script: 'Roteiro',
+      board: 'Quadro',
       story: 'História',
       refs: 'Mídias',
       titlePlaceholder: 'Título do projeto (F2)',
@@ -2155,6 +3038,7 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       spellcheck: 'Dicionários e idiomas…',
       shortcuts: 'Atalhos de teclado…',
       lanSync: 'Sincronização LAN…',
+      backups: 'Cópias de segurança…',
       about: 'Sobre o GuionStudio',
       update: 'Atualizar programa…',
     },
@@ -2484,7 +3368,7 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       templates: {
         title: 'Escolha um modelo narrativo',
         subtitle:
-          'Comece com um roteiro em branco ou use uma estrutura clássica já preenchida com atos, cenas, logline e sinopse.',
+          'Comece em branco ou abra um projeto de exemplo completo: roteiro, história, fichas de cena, personagens e modelos actanciais. Os exemplos estão em espanhol.',
         useBtn: 'Usar modelo',
         exampleLabel: 'Exemplo:',
         actsStages: (acts, stages) =>
@@ -2566,6 +3450,212 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       openPage: 'Abrir a página de transferências',
       retry: 'Tentar de novo',
     },
+    backups: {
+      title: 'Cópias de segurança',
+      size: (size) => `ocupam ${size}`,
+      kinds: { original: 'Original anterior à 4.0', fichas: 'Últimas fichas', version: 'Versão anterior', mezcla: 'Antes de juntar' },
+      from: (who) => `de ${who}`,
+      open: 'Abrir',
+      remove: 'Apagar',
+      confirm: 'Apagar esta cópia? Não é possível desfazer',
+      empty: 'Ainda não há cópias deste projeto',
+      note: 'Guardam-se as 5 últimas e o original. Não são sincronizadas.',
+      copyTitle: (title) => `${title} (cópia)`,
+    },
+    board: {
+      title: 'Quadro',
+      script: 'Roteiro',
+      scene: (n) => `Cena ${n}`,
+      scenes: (n) => (n === 1 ? '1 cena' : `${n} cenas`),
+      pages: (n) => `${String(n).replace('.', ',')} pág.`,
+      idea: 'Ideia',
+      ideaText: 'A ideia',
+      ideaPlaceholder: 'Uma linha basta: “Ana descobre a carta”',
+      summary: 'Resumo',
+      summaryEmpty: 'Escreva seu resumo, ou deixe o começo da cena',
+      notes: 'Notas',
+      notesPlaceholder: 'O que você quiser lembrar desta cena',
+      hasNotes: 'Com notas',
+      color: 'Cor',
+      noColor: 'Sem cor',
+      colorNames: ['Vermelho', 'Laranja', 'Amarelo', 'Verde', 'Azul', 'Roxo', 'Cinza'],
+      status: 'Estado',
+      statuses: { idea: 'Ideia', draft: 'Rascunho', done: 'Pronta' },
+      moveTo: 'Mover para',
+      noAct: 'Sem ato',
+      loose: 'Não colocadas',
+      keptText: 'Ver o texto guardado',
+      remove: 'Excluir',
+      removed: 'Cartão excluído',
+      goToScene: 'Ir para a cena',
+      provisional: 'INT. A DEFINIR - DIA',
+      retired: 'A cena agora está em “Não colocadas”, com seu texto',
+      cardHint: 'Arraste para mover. Clique duplo: ir para a cena',
+      sequenceHint: 'Arraste para mover a sequência com suas cenas',
+      orderLabel: 'Ordem exibida',
+      current: 'Ordem atual',
+      rename: 'Renomear',
+      deleteTrial: 'Excluir este teste',
+      deleteNote: 'O roteiro não muda: só esta ordem de teste é excluída.',
+      trialName: (n) => `Teste ${n}`,
+      tryOther: 'Testar outra ordem',
+      tryNote: 'Mova os cartões sem tocar no roteiro. Se gostar, aplique.',
+      nameLabel: 'Nome do teste',
+      create: 'Criar',
+      sameAsScript: 'Igual ao roteiro',
+      trialNote: 'O roteiro não muda até você aplicar',
+      apply: 'Aplicar ao roteiro',
+      applied: 'O roteiro agora tem esta ordem',
+      applyNote: 'Um único “Desfazer” reverte. O teste é mantido.',
+      number: 'Numerar',
+      willMove: (n) => (n === 1 ? '1 cena muda de lugar' : `${n} cenas mudam de lugar`),
+      willRemove: (n) => (n === 1 ? '1 cena vai para “Não colocadas”, com seu texto' : `${n} cenas vão para “Não colocadas”, com seu texto`),
+      willAdd: (n) => (n === 1 ? '1 cartão solto entra no roteiro' : `${n} cartões soltos entram no roteiro`),
+      willReorder: 'A ordem dos atos ou sequências muda',
+      emptyAct: 'Arraste uma cena para cá',
+      emptyLoose: 'Traga aqui as cenas que quiser separar, ou anote ideias. Não aparecem no roteiro.',
+    },
+    people: {
+      count: (n) => (n === 1 ? '1 personagem' : `${n} personagens`),
+      appears: (s, l, p) => `Aparece em ${s} ${s === 1 ? 'cena' : 'cenas'} · ${l} ${l === 1 ? 'fala' : 'falas'}` + (p ? ` · sem falar em ${p}` : ''),
+      title: 'Personagens',
+      wants: 'Quer',
+      needs: 'Precisa',
+      notes: 'Notas',
+      wantsHint: 'O que persegue no filme',
+      needsHint: 'O que realmente lhe faz falta',
+      notesHint: 'Passado, voz, segredos…',
+      inFilm: 'No filme',
+      inScene: 'Nesta cena',
+      noRole: 'Sem papel',
+      notYet: 'Ainda não aparece no roteiro',
+      seeScenes: 'Ver as suas cenas',
+      model: 'Modelo actancial',
+      rename: 'Mudar o nome',
+      join: 'Unir com outro',
+      remove: 'Remover personagem',
+      removed: (n) => `${n} foi removido`,
+      also: 'Também escrito',
+      separate: 'Voltar a separar',
+      newName: 'Novo nome',
+      renameLines: (n) => `${n === 1 ? 'A sua fala muda' : `As suas ${n} falas mudam`} sempre.`,
+      renameHits: 'Marque onde mudar também no resto do roteiro:',
+      renameNone: 'Não é mencionado em nenhum outro lugar do roteiro.',
+      renamed: (n) => `Agora se chama ${n}`,
+      taken: (n) => `Já há um personagem chamado ${n}. Se são a mesma pessoa, use «Unir com outro».`,
+      all: 'Marcar todos',
+      none: 'Desmarcar todos',
+      joinNote: (n) => `Quem você escolher passa a ser outra forma de escrever ${n}. As falas se somam e o que está escrito nas duas fichas é guardado. O roteiro não muda.`,
+      joinPick: 'Com quem?',
+      joined: (a, b) => `${a} e ${b} são agora o mesmo personagem`,
+      add: 'Novo personagem',
+      addHint: 'Você pode criá-lo mesmo que ainda não fale no roteiro.',
+      name: 'Nome',
+      create: 'Criar',
+      empty: 'Aqui aparecem os personagens que falam no seu roteiro. Você também pode criar os que ainda não aparecem.',
+      list: 'Lista',
+      card: 'Ficha do personagem',
+      nobody: 'Coloque o cursor em um personagem ou na sua fala',
+      cast: 'Personagens',
+      castAdd: 'Adicionar quem está sem falar…',
+      castRemove: (n) => `Remover ${n} da cena`,
+      focus: (n) => `Cenas de ${n}`,
+      focusEnd: 'Ver todas',
+      turn: 'Aqui alguém muda de função',
+      models: 'Modelos',
+      journey: 'Percurso',
+      modelNew: 'Novo modelo',
+      modelSubject: 'Quem é o sujeito?',
+      modelSubjectNote: 'O modelo é visto a partir desse personagem: o que busca, quem ajuda e quem atrapalha.',
+      modelName: 'Nome do modelo',
+      modelEmpty: 'O modelo actancial mostra que função cada um cumpre: quem busca algo, quem ajuda e quem impede. Comece pelo seu protagonista.',
+      modelDelete: 'Remover modelo',
+      modelDeleted: (n) => `Modelo ${n} removido`,
+      modelRename: 'Mudar o nome do modelo',
+      film: 'O filme todo',
+      where: 'Onde',
+      changed: 'Muda aqui',
+      asFilm: 'Como no filme',
+      allAsFilm: 'Deixar toda a cena como no filme',
+      blank: 'Começar do zero',
+      blankOn: 'Esta cena não segue o filme',
+      follows: 'Esta cena segue o filme. O que você mudar aqui só muda aqui.',
+      addTo: 'Adicionar',
+      pick: 'Personagem ou ideia',
+      addIdea: (n) => `Adicionar a ideia «${n}»`,
+      takeOff: (n) => `Remover ${n}`,
+      pdf: 'Salvar PDF',
+      scene: 'Cena',
+      journeyNote: 'Em amarelo, onde cumpre outra função que na sua cena anterior. Clique em uma casa para ir à cena.',
+      journeyEmpty: 'Coloque alguém no modelo e aqui verá a sua função cena a cena.',
+      goScene: (n) => `Ir para a cena ${n}`,
+      roles: { sender: 'Destinador', object: 'Objeto', receiver: 'Destinatário', helper: 'Ajudante', subject: 'Sujeito', opponent: 'Oponente' },
+      short: { sender: 'Dr', object: 'Ob', receiver: 'Do', helper: 'Aj', subject: 'S', opponent: 'Op' },
+      help: { sender: 'Quem ou o que põe em marcha', object: 'O que se busca', receiver: 'Quem ganha se for alcançado', helper: 'Quem ou o que ajuda', subject: 'Quem busca o objeto', opponent: 'Quem ou o que impede' },
+      axes: ['Eixo do saber ou da comunicação', 'Eixo do desejo', 'Eixo do poder'],
+    },
+    merge: {
+      title: 'Escolher versão',
+      banner: (n) => n === 1 ? 'Há 1 decisão pendente: algo mudou em dois lugares ao mesmo tempo' : `Há ${n} decisões pendentes: algo mudou em dois lugares ao mesmo tempo`,
+      decide: 'Decidir',
+      hide: 'Agora não',
+      progress: (i, n) => `${i} de ${n}`,
+      order: 'Ordem das cenas',
+      projectTitle: 'Título do projeto',
+      category: 'Cor de realce',
+      other: 'Outro dado',
+      fields: { wants: 'Quer', needs: 'Precisa', name: 'Nome', notes: 'Notas', summary: 'Resumo', color: 'Cor', status: 'Estado', guionista: 'Roteirista', version: 'Versão', fecha: 'Data', productora: 'Produtora', metraje: 'Tipo de metragem' },
+      gone: 'Aqui foi apagada',
+      empty: 'Vazio',
+      words: (n) => n === 1 ? '1 palavra' : `${n} palavras`,
+      keep: 'Ficar com esta',
+      accept: 'Deixar apagada',
+      both: 'Ficar com as duas',
+      bothScene: 'A segunda vai para «Por colocar», fora do roteiro.',
+      bothFile: 'A sua será guardada num ficheiro novo.',
+      later: 'Decidir depois',
+      forRest: 'Para tudo o que falta:',
+      always: (name) => `Sempre ${name}`,
+      confirmAlways: (name, n, changes) => `${name}: ${n === 1 ? '1 decisão' : `${n} decisões`}, ${changes === 1 ? '1 muda' : `${changes} mudam`} o que há agora. Continuar?`,
+      undo: 'Desfazer a última',
+      done: 'Não falta decidir nada.',
+      joined: (who) => `As alterações de ${who} foram reunidas.`,
+      left: (n) => n === 1 ? 'Falta decidir 1.' : `Faltam decidir ${n}.`,
+      undone: 'A mistura foi desfeita.',
+      cannotUndo: 'Continuou a escrever: a versão anterior está em «Cópias de segurança».',
+      thisDevice: 'Este dispositivo',
+      folder: 'Pasta principal',
+      otherProgram: 'Outro programa',
+      fileChanged: (name) => `«${name}» mudou com outro programa.`,
+    },
+    lanMerge: {
+      totalNote: 'Junta o que mudou nos dois; em caso de dúvida, pergunta',
+      oldPc: 'Este PC tem uma versão anterior à 4.0. Pode sincronizar, mas não abra nem guarde lá o projeto: perder-se-iam as fichas.',
+      oldPhone: 'Este telemóvel tem uma versão anterior à 4.0: será copiado sem juntar as alterações. O que for substituído é guardado antes.',
+      joins: 'Juntam-se',
+      joinsLine: (phone, pc, pending) => `Do telemóvel: ${phone} · do PC: ${pc}${pending ? ` · por decidir: ${pending}` : ''}`,
+      differ: (n) => n === 1 ? '1 ficheiro é diferente nos dois dispositivos' : `${n} ficheiros são diferentes nos dois dispositivos`,
+      differNote: 'Escolha com qual fica. Sem escolher, nenhum é alterado.',
+      reasons: { 'otro-proyecto': 'são projetos diferentes com o mesmo nome', danado: 'um dos dois não se consegue ler' },
+      choices: { pc: 'PC', movil: 'Telemóvel', 'los-dos': 'Os dois', despues: 'Depois' },
+      all: 'Para todos:',
+      changed: 'mudou',
+      remade: 'é refeito',
+      renamed: 'muda de nome',
+      later: (n) => n === 1 ? 'Falta escolher 1 ficheiro: será perguntado da próxima vez.' : `Faltam escolher ${n} ficheiros: será perguntado da próxima vez.`,
+      decide: 'Abra o projeto e prima «Decidir» para escolher o que falta, neste dispositivo ou no outro.',
+    },
+    versions: {
+      title: 'Limpar versões',
+      subtitle: 'Versões muito parecidas do mesmo documento. Deixe marcadas as que quer conservar.',
+      newest: 'a mais recente',
+      similar: (percent) => `${percent} % igual à mais recente`,
+      remove: (n) => `Mover para o lixo (${n})`,
+      removeForever: (n) => `Apagar para sempre (${n})`,
+      none: 'Não há versões parecidas.',
+      reading: (done, total) => `A ler ficheiros: ${done} de ${total}…`,
+      done: (n) => n === 1 ? 'Foi retirada 1 versão.' : `Foram retiradas ${n} versões.`,
+    },
     toasts: {
       welcomeOpened: 'Exemplo do Shrek aberto com 3 atos e as 12 etapas da jornada do herói.',
       templateOpened: (name, story) =>
@@ -2586,6 +3676,18 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       shortcutsUpdated: 'Atalhos de teclado atualizados.',
       recovered: (name) => `“${name}” recuperado.`,
       uiLangChanged: (langName) => `Idioma da interface alterado para ${langName}.`,
+      cardsLost: 'Este projeto tinha fichas de cena que já não estão. Recuperá-las?',
+      cardsLostOnSave: 'Este projeto tinha fichas que já não estão. Até escolher, não é guardado na pasta principal. Recuperá-las?',
+      projectReplaced: 'A pasta principal tinha outra versão deste projeto. A sua foi guardada e ficou uma cópia da outra.',
+      fileChanged: (name) => `Agora há outro projeto em “${name}”. Não foi alterado: guarde o seu com outro nome.`,
+      seeBackups: 'Ver cópias',
+      alreadyOpenOther: (name) => `«${name}» já está aberto, mas este ficheiro é diferente.`,
+      openAsCopy: 'Abrir como cópia',
+      cardsRecover: 'Recuperar',
+      cardsWithout: 'Continuar sem elas',
+      cardsRecovered: 'Fichas recuperadas.',
+      backupFailed: (reason) => `Não foi possível fazer a cópia de segurança: ${reason}`,
+      projectFileFailed: (reason) => `O projeto não foi guardado na pasta principal: ${reason}`,
     },
   },
 };

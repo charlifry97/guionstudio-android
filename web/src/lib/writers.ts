@@ -605,6 +605,157 @@ export function storyPdf(
   return pdf.finish({ title: title || heading, author: metadata.guionista ?? '', subject: subjectOf({ ...metadata, titulo: title }) });
 }
 
+// ── Personajes: el modelo actancial y el recorrido ──
+
+const SIDE = PT * 0.75;
+const SHEET = PAGE.width * PT - SIDE * 2;
+
+function peopleSheet(project: string, heading: string, note: string): PdfPages {
+  const pdf = new PdfPages(SIDE, SIDE);
+  for (const [s, e] of wrap(heading, (SHEET * 1000) / 22, helvWidth)) {
+    pdf.text(SIDE, pdf.y - 18, 'F6', 20, TEXT_COLOR, heading.slice(s, e));
+    pdf.y -= 26;
+  }
+  const line = [project, note].filter(Boolean).join(' · ');
+  for (const [s, e] of wrap(line, (SHEET * 1000) / 9, helvWidth)) {
+    pdf.text(SIDE, pdf.y - 9, 'F5', 9, '6B6B6B', line.slice(s, e));
+    pdf.y -= 13;
+  }
+  pdf.y -= 16;
+  return pdf;
+}
+
+/**
+ * El esquema clásico: destinador → objeto → destinatario arriba, ayudante → sujeto ← oponente
+ * abajo (en ese orden en `boxes`), con los ejes del saber, del deseo y del poder.
+ */
+export function modelPdf(
+  project: string,
+  heading: string,
+  note: string,
+  /** `help`: qué es ese papel, en pequeño debajo de su nombre */
+  boxes: { label: string; help?: string; names: string[] }[],
+  axes: [string, string, string]
+): Uint8Array {
+  const pdf = peopleSheet(project, heading, note);
+  const gap = 44;
+  const w = (SHEET - gap * 2) / 3;
+  const lh = 15;
+  const GREY = '6B6B6B';
+  const lines = boxes.map((b) => b.names.flatMap((n) => wrap(n, (w * 1000) / 11, helvWidth).map(([s, e]) => n.slice(s, e))));
+  const helps = boxes.map(({ help = '' }) => (help ? wrap(help, (w * 1000) / 8.5, helvWidth).map(([s, e]) => help.slice(s, e).trim()) : []));
+  const widthOf = (s: string, size: number) => ([...s].reduce((n, c) => n + helvWidth(c), 0) * size) / 1000;
+  const centre = (s: string, x: number, y: number, font: FontKey, size: number, color: string) => pdf.text(x - widthOf(s, size) / 2, y, font, size, color, s);
+  const arrow = (x: number, y: number, dx: number, dy: number) => {
+    const [tx, ty] = [x + dx, y + dy];
+    const [ux, uy] = [Math.sign(dx), Math.sign(dy)];
+    const at = (back: number, side: number) => `${(tx - ux * back - uy * side).toFixed(2)} ${(ty - uy * back - ux * side).toFixed(2)}`;
+    pdf.ops.push(
+      `${rgb(TEXT_COLOR)} RG 1.4 w ${x.toFixed(2)} ${y.toFixed(2)} m ${at(9, 0)} l S`,
+      `${rgb(TEXT_COLOR)} rg ${tx.toFixed(2)} ${ty.toFixed(2)} m ${at(11, 4.5)} l ${at(11, -4.5)} l f`
+    );
+  };
+  const axis = (label: string, above: boolean) => {
+    if (above) {
+      centre(label, SIDE + SHEET / 2, pdf.y - 10, 'F5', 10, GREY);
+      pdf.y -= 16;
+    }
+    pdf.rule(SIDE + w * 0.5, SIDE + SHEET - w * 0.5, pdf.y, TEXT_COLOR, 1);
+    if (!above) centre(label, SIDE + SHEET / 2, pdf.y - 14, 'F5', 10, GREY);
+    pdf.y -= above ? 24 : 34;
+  };
+  // Lo que no cabe en su sitio sigue debajo, con el nombre del papel
+  const MAX = 14;
+  const rest: { label: string; lines: string[] }[] = [];
+  /** Dibuja una fila de tres papeles y devuelve la altura de sus títulos */
+  const row = (from: number): number => {
+    const three = lines.slice(from, from + 3);
+    const under = Math.max(...helps.slice(from, from + 3).map((h) => h.length)) * 11;
+    pdf.ensure(30 + under + Math.max(...three.map((l) => Math.min(l.length, MAX))) * lh);
+    const top = pdf.y;
+    three.forEach((list, i) => {
+      const x = SIDE + i * (w + gap) + w / 2;
+      const label = boxes[from + i].label;
+      centre(label.toLocaleUpperCase(), x, top - 11, 'F7', 11, TEXT_COLOR);
+      helps[from + i].forEach((s, n) => centre(s, x, top - 23 - n * 11, 'F5', 8.5, GREY));
+      list.slice(0, MAX).forEach((s, n) => centre(s, x, top - 29 - under - n * lh, 'F5', 11, TEXT_COLOR));
+      if (list.length > MAX) rest.push({ label, lines: list.slice(MAX) });
+    });
+    pdf.y = top - 24 - under - Math.max(...three.map((l) => Math.min(l.length, MAX))) * lh;
+    return top - 7;
+  };
+  axis(axes[0], true);
+  const upper = row(0);
+  arrow(SIDE + w + 4, upper, gap - 8, 0);
+  arrow(SIDE + w * 2 + gap + 4, upper, gap - 8, 0);
+  const middle = SIDE + SHEET / 2;
+  const tall = 78;
+  pdf.ensure(tall);
+  pdf.y -= 4;
+  arrow(middle, pdf.y - tall, 0, tall);
+  centre(axes[1], middle + w * 0.5, pdf.y - tall / 2 - 3, 'F5', 10, GREY);
+  pdf.y -= tall + 10;
+  const lower = row(3);
+  arrow(SIDE + w + 4, lower, gap - 8, 0);
+  arrow(SIDE + w * 2 + gap * 2 - 4, lower, 8 - gap, 0);
+  pdf.y -= 8;
+  axis(axes[2], false);
+  for (const { label, lines: more } of rest) {
+    pdf.ensure(lh * 2);
+    pdf.text(SIDE, pdf.y - 10, 'F7', 9, GREY, label);
+    pdf.y -= lh;
+    for (const s of more) {
+      pdf.ensure(lh);
+      pdf.text(SIDE, pdf.y - 11, 'F5', 11, TEXT_COLOR, s);
+      pdf.y -= lh;
+    }
+  }
+  return pdf.finish({ title: heading, author: '', subject: project });
+}
+
+/** Una fila por personaje y una columna por escena; lo que no cabe a lo ancho sigue debajo */
+export function journeyPdf(
+  project: string,
+  heading: string,
+  corner: string,
+  rows: { name: string; cells: { number: number; text: string; turn: boolean }[] }[],
+  legend: [string, string][]
+): Uint8Array {
+  const pdf = peopleSheet(project, heading, legend.map(([short, long]) => `${short}: ${long}`).join(' · '));
+  const nameW = 112;
+  const longest = Math.max(2, ...rows.flatMap((r) => r.cells.map((c) => c.text.length)));
+  const cw = Math.max(24, longest * 5 + 8);
+  const per = Math.floor((SHEET - nameW) / cw);
+  const lh = 18;
+  const total = rows[0]?.cells.length ?? 0;
+  for (let from = 0; from < total; from += per) {
+    const header = () => {
+      pdf.text(SIDE, pdf.y - 11, 'F7', 8, '6B6B6B', corner);
+      rows[0].cells.slice(from, from + per).forEach((c, i) => pdf.text(SIDE + nameW + i * cw + 4, pdf.y - 11, 'F7', 8, '6B6B6B', String(c.number)));
+      pdf.y -= lh;
+      pdf.rule(SIDE, SIDE + SHEET, pdf.y + 2, 'D9D6CF', 0.5);
+    };
+    pdf.ensure(lh * Math.min(rows.length + 1, 6));
+    header();
+    for (const row of rows) {
+      if (pdf.y - lh < pdf.bottom) {
+        pdf.newPage();
+        header();
+      }
+      const [s, e] = wrap(row.name, ((nameW - 8) * 1000) / 9, helvWidth)[0] ?? [0, 0];
+      pdf.text(SIDE, pdf.y - 12, 'F7', 9, TEXT_COLOR, row.name.slice(s, e) + (e < row.name.length ? '…' : ''));
+      row.cells.slice(from, from + per).forEach((c, i) => {
+        const x = SIDE + nameW + i * cw;
+        if (c.turn) pdf.rect(x + 1, pdf.y - lh + 1, cw - 2, lh - 2, 'F5D409');
+        pdf.text(x + 4, pdf.y - 12, c.turn ? 'F7' : 'F5', 8.5, TEXT_COLOR, c.text);
+      });
+      pdf.y -= lh;
+    }
+    pdf.y -= 16;
+  }
+  return pdf.finish({ title: heading, author: '', subject: project });
+}
+
 // ═════════════════════════════ HTML ═════════════════════════════
 
 const FONT_LINK =

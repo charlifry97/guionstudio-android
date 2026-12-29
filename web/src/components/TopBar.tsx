@@ -19,6 +19,7 @@ import {
 import { WindowControls, handleWindowDrag } from './WindowControls';
 import { ProjectSearchPopover } from './ProjectSearchPopover';
 import { useI18n } from '../contexts/I18nContext';
+import { REVIEW_DICT } from '../lib/i18nReview';
 import type {
   PaperPresetName,
   ProjectDocument,
@@ -31,10 +32,16 @@ export type TopBarPopover = 'search' | 'paper' | 'zoom' | 'menu' | null;
 
 interface TopBarProps {
   activeDoc: ProjectDocument | null;
+  /** Es el guion de otra persona, abierto para revisarlo */
+  reviewing: boolean;
+  /** Se ve la revisión en lugar del editor */
+  inReview: boolean;
   sidebarVisible: boolean;
   onToggleSidebar: () => void;
   onChangeViewMode: (mode: ViewMode) => void;
   onChangeTitle: (next: string) => void;
+  /** Se ha terminado de escribir el título en su campo */
+  onTitleDone: () => void;
   titleInputRef: React.RefObject<HTMLInputElement | null>;
   openPopover: TopBarPopover;
   onSetPopover: (next: TopBarPopover) => void;
@@ -53,10 +60,13 @@ interface TopBarProps {
 
 export function TopBar({
   activeDoc,
+  reviewing,
+  inReview,
   sidebarVisible,
   onToggleSidebar,
   onChangeViewMode,
   onChangeTitle,
+  onTitleDone,
   titleInputRef,
   openPopover,
   onSetPopover,
@@ -72,7 +82,9 @@ export function TopBar({
   onMenuAction,
   onSearchJump,
 }: TopBarProps) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  /** El espacio que se ve: «Colaboración» se abre sobre cualquiera de los otros */
+  const space = inReview ? 'review' : activeDoc?.viewMode;
 
   // Móvil en vertical: el título se edita en una ventana, con un botón «Título» en la barra
   const isPortraitPhone = () => isPhone() && window.matchMedia('(orientation: portrait)').matches;
@@ -123,7 +135,7 @@ export function TopBar({
         <button
           type="button"
           onClick={onToggleSidebar}
-          disabled={!activeDoc}
+          disabled={!activeDoc || activeDoc.viewMode === 'board' || inReview}
           title={sidebarVisible ? t.topBar.hideSidebar : t.topBar.showSidebar}
           aria-label={sidebarVisible ? t.topBar.hideSidebar : t.topBar.showSidebar}
           className={iconBtn(Boolean(activeDoc && sidebarVisible))}
@@ -131,27 +143,30 @@ export function TopBar({
           <PanelLeft className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
         </button>
 
-        {activeDoc && (
-          <div className="gs-tab-in relative grid grid-cols-3 p-0.5 rounded-lg bg-black/6 dark:bg-white/8">
+        {activeDoc && !reviewing && (
+          <div className="gs-tab-in relative gs-views grid grid-cols-5 p-0.5 rounded-lg bg-black/6 dark:bg-white/8">
             <span
               aria-hidden="true"
               className="gs-seg-thumb absolute top-0.5 bottom-0.5 left-0.5 rounded-md bg-white dark:bg-white/16 shadow-sm pointer-events-none"
               style={{
-                width: 'calc((100% - 4px) / 3)',
-                transform: `translateX(${['script', 'story', 'refs'].indexOf(activeDoc.viewMode) * 100}%)`,
+                width: 'calc((100% - 4px) / 5)',
+                transform: `translateX(${['script', 'story', 'board', 'refs', 'review'].indexOf(space!) * 100}%)`,
               }}
             />
             {([
               ['script', t.topBar.script],
               ['story', t.topBar.story],
+              ['board', t.topBar.board],
               ['refs', t.topBar.refs],
+              ['review', REVIEW_DICT[lang].space],
             ] as const).map(([mode, label]) => (
               <button
                 key={mode}
                 type="button"
-                onClick={() => onChangeViewMode(mode)}
+                aria-current={space === mode ? 'page' : undefined}
+                onClick={() => (mode === 'review' ? onMenuAction('review') : onChangeViewMode(mode))}
                 className={`relative z-10 h-7 px-3 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                  activeDoc.viewMode === mode
+                  space === mode
                     ? 'text-[var(--gs-text)]'
                     : 'text-[var(--gs-muted)] hover:text-[var(--gs-text)]'
                 }`}
@@ -196,6 +211,7 @@ export function TopBar({
             type="text"
             value={activeDoc.projectTitle}
             onChange={(e) => onChangeTitle(e.target.value)}
+            onBlur={onTitleDone}
             placeholder={t.topBar.titlePlaceholder}
             aria-label={t.topBar.titleAria}
             className="gs-tab-in w-full max-w-[340px] h-8 px-3 rounded-lg bg-transparent hover:bg-black/5 dark:hover:bg-white/8 focus:bg-black/6 dark:focus:bg-white/10 focus:ring-2 focus:ring-neutral-500/25 text-center text-sm font-semibold text-[var(--gs-text)] placeholder:text-[var(--gs-muted)] focus:outline-none transition-all duration-200 truncate"
@@ -307,7 +323,8 @@ export function TopBar({
           {openPopover === 'menu' && (
             <MainMenuPopover
               hasDoc={Boolean(activeDoc)}
-              inScript={Boolean(activeDoc && activeDoc.viewMode === 'script')}
+              hasPending={Boolean(activeDoc?.pending.length)}
+              inScript={Boolean(activeDoc && activeDoc.viewMode === 'script' && !inReview)}
               onAction={(id) => {
                 onSetPopover(null);
                 onMenuAction(id);
