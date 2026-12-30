@@ -2052,6 +2052,9 @@ export default function App() {
         case 'give-back':
           if (activeDoc) setModal({ type: 'give-back', docId: activeDoc.id });
           break;
+        case 'receive':
+          setModal({ type: 'collaborator' });
+          break;
         case 'inbox':
           setModal({ type: 'inbox' });
           break;
@@ -2347,6 +2350,13 @@ export default function App() {
                   setScriptJump({ start: 0, end: 0, line, token: Date.now() })
                 }
                 onReorderOutlineItem={handleReorderOutlineItem}
+                onMoveInEscaleta={() =>
+                  notify(t.structure.moveInBoard, {
+                    actionLabel: t.structure.goToBoard,
+                    onAction: () => updateDoc(activeDoc.id, (d) => ({ ...d, viewMode: 'board' })),
+                    duration: 9000,
+                  })
+                }
                 onRenumber={handleRenumberOutline}
                 onJumpToTerm={handleJumpToTerm}
                 onOpenPerson={(name, anchor) => {
@@ -2880,6 +2890,8 @@ export default function App() {
             setModal({ type: 'none' });
             handleOpenFileTrigger();
           }}
+          onInbox={() => setModal({ type: 'inbox' })}
+          onLinks={() => setModal({ type: 'links' })}
           onClose={() => setModal({ type: 'none' })}
         />
       )}
