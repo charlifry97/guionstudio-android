@@ -133,7 +133,7 @@ import { CollaboratorDialog } from './components/CollaboratorDialog';
 import { CoWritersPanel } from './components/CoWritersPanel';
 import { CoSyncBar } from './components/CoSyncBar';
 import { coStatusOf, syncProject, type CoStatus } from './lib/coSync';
-import { coWritingOf, joinFromSnapshot, rebaseOnto, type AuthorSnapshot } from './lib/coWriter';
+import { closedOf, coWritingOf, joinFromSnapshot, rebaseOnto, reopen, type AuthorSnapshot } from './lib/coWriter';
 import { coWritersOf } from './lib/coAuthor';
 import { getAuthor, type CoLink } from './lib/coRoom';
 import { COWRITE_DICT } from './lib/i18nCowrite';
@@ -627,13 +627,12 @@ export default function App() {
     const snap = JSON.parse(await getAuthor(link)) as AuthorSnapshot;
     setModal({ type: 'none' });
     const same = docsRef.current.find((d) => {
-      const c = coWritingOf(d);
+      const c = coWritingOf(d) ?? closedOf(d);
       return c && c.author === snap.author && c.base.title === snap.project.title;
     });
     const c = COWRITE_DICT[uiLang];
     if (same) {
-      const relinked = { ...same, extra: { ...same.extra, cowrite: { ...coWritingOf(same)!, link } } };
-      updateDoc(same.id, () => rebaseOnto(relinked, snap));
+      updateDoc(same.id, () => rebaseOnto(reopen(same, link)!, snap));
       setActiveTabId(same.id);
       return notify(c.relinked);
     }

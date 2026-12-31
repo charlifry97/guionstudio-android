@@ -103,10 +103,22 @@ export function rebaseOnto(doc: ProjectDocument, snap: AuthorSnapshot): ProjectD
   return withCo(next, { ...c, base: snap.project, baseVersion: snap.version, held: { script: heldScript, pieces: heldPieces }, rejected });
 }
 
-/** El autor cerró la coescritura: queda como copia normal */
+/** El autor cerró la coescritura (o el enlace caducó): queda como copia normal, pero se guarda lo necesario para seguir */
 export function markClosed(doc: ProjectDocument): ProjectDocument {
   const c = coWritingOf(doc);
   if (!c) return doc;
   const { [KEY]: _k, ...extra } = doc.extra;
-  return { ...doc, extra: { ...extra, cowrite_closed: c.author }, modified: true };
+  return { ...doc, extra: { ...extra, cowrite_closed: c }, modified: true };
+}
+/** La coescritura cerrada de este proyecto, si la hubo */
+export const closedOf = (doc: ProjectDocument): CoWriting | null => {
+  const c = doc.extra.cowrite_closed as CoWriting | undefined;
+  return c?.role === 'writer' && c.base ? c : null;
+};
+/** Con un enlace renovado del autor, la coescritura sigue donde estaba. `null` si este proyecto nunca la tuvo */
+export function reopen(doc: ProjectDocument, link: CoLink): ProjectDocument | null {
+  const c = coWritingOf(doc) ?? closedOf(doc);
+  if (!c) return null;
+  const { cowrite_closed: _c, ...extra } = doc.extra;
+  return withCo({ ...doc, extra, modified: true }, { ...c, link });
 }
