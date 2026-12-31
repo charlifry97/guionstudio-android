@@ -130,6 +130,13 @@ import { WifiDialog, type ToSend } from './components/WifiDialog';
 import { dropReceived } from './lib/wifi';
 import { LinksDialog } from './components/LinkDialogs';
 import { CollaboratorDialog } from './components/CollaboratorDialog';
+import { CoWritersPanel } from './components/CoWritersPanel';
+import { CoSyncBar } from './components/CoSyncBar';
+import { coStatusOf, syncProject, type CoStatus } from './lib/coSync';
+import { coWritingOf, joinFromSnapshot, rebaseOnto, type AuthorSnapshot } from './lib/coWriter';
+import { coWritersOf } from './lib/coAuthor';
+import { getAuthor, type CoLink } from './lib/coRoom';
+import { COWRITE_DICT } from './lib/i18nCowrite';
 import { collectReturns, loadLinks, markTaken, openedLink, rememberOpened, type OpenLink, type Returned } from './lib/mailbox';
 import { ReviewView } from './components/ReviewView';
 import { btnPrimary, btnSecondary } from './components/Modals';
@@ -190,6 +197,7 @@ type ActiveModal =
   | { type: 'give-back'; docId: string }
   | { type: 'unpack'; raw: string; link?: OpenLink; returned?: Returned; /** De los guardados al llegar por wifi */ received?: string; /** Del buzón del número de escritor */ letter?: Letter }
   | { type: 'links' }
+  | { type: 'cowriters' }
   | { type: 'inbox' }
   | { type: 'device-sign' }
   | { type: 'profile'; first?: boolean }
@@ -503,6 +511,32 @@ export default function App() {
     setDocs((prev) => prev.map((d) => (d.id === id ? updater(d) : d)));
   }, []);
 
+  // ── Coescritura ──
+  const [coStatus, setCoStatus] = useState<Record<string, CoStatus>>({});
+  const [coBusy, setCoBusy] = useState('');
+  const coSync = useCallback(async (doc: ProjectDocument) => {
+    if (coStatusOf(doc).kind === 'none' || doc.extra.cowrite_closed) return;
+    setCoBusy(doc.id);
+    const got = await syncProject(doc, loadMyName() || rt.someone);
+    const latest = docsRef.current.find((d) => d.id === doc.id);
+    // Si se escribió mientras tanto, del autor se toma solo lo recogido; del coguionista, en la próxima
+    if (latest === doc) updateDoc(doc.id, () => got.doc);
+    else if (latest && coWritersOf(doc).length) {
+      const { reviews, coPieces, cowriters, coSyncAt } = got.doc.extra;
+      updateDoc(doc.id, (d) => ({ ...d, extra: { ...d.extra, reviews, coPieces, cowriters, coSyncAt } }));
+    }
+    setCoStatus((prev) => ({ ...prev, [doc.id]: got.status }));
+    if (got.status.kind === 'closed') notify(COWRITE_DICT[uiLang].status.closed, { duration: 9000 });
+    setCoBusy('');
+  }, [updateDoc, notify, rt, uiLang]);
+  // Sola al abrir un proyecto con coescritura y cada vez que queda guardado
+  const coKey = activeDoc && coStatusOf(activeDoc).kind !== 'none' && !activeDoc.modified ? activeDoc.id : '';
+  const coSavedAt = activeDoc?.modified === false ? activeDoc.autosaveId + String(activeDoc.undoStack.length) : '';
+  useEffect(() => {
+    if (coKey && activeDoc) void coSync(activeDoc);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coKey, coSavedAt]);
+
   const launchEnvelope = useCallback(
     (opts: {
       origin: EnvelopeOrigin;
@@ -587,6 +621,27 @@ export default function App() {
     setDocs((prev) => [...prev, mine]);
     setActiveTabId(doc.id);
     if (canChoosePlace()) void keepReceived(mine);
+  };
+  /** Enlace de coescritor: el proyecto pasa a ser suyo. Si ya coescribía ese proyecto (enlace renovado), sigue el mismo */
+  const joinCoWriting = async (link: CoLink) => {
+    const snap = JSON.parse(await getAuthor(link)) as AuthorSnapshot;
+    setModal({ type: 'none' });
+    const same = docsRef.current.find((d) => {
+      const c = coWritingOf(d);
+      return c && c.author === snap.author && c.base.title === snap.project.title;
+    });
+    const c = COWRITE_DICT[uiLang];
+    if (same) {
+      const relinked = { ...same, extra: { ...same.extra, cowrite: { ...coWritingOf(same)!, link } } };
+      updateDoc(same.id, () => rebaseOnto(relinked, snap));
+      setActiveTabId(same.id);
+      return notify(c.relinked);
+    }
+    const doc = joinFromSnapshot(snap, link);
+    setDocs((prev) => [...prev, doc]);
+    setActiveTabId(doc.id);
+    notify(c.joined(snap.author));
+    if (canChoosePlace()) void keepReceived(doc);
   };
   /** El proyecto ya abierto que corresponde a uno de Recientes, como lo decide handleOpenRecent */
   const openOf = (e: RecentProjectEntry) =>
@@ -2262,6 +2317,15 @@ export default function App() {
         onCloseDoc={handleCloseDoc}
       />
 
+      {activeDoc && (
+        <CoSyncBar
+          status={coStatus[activeDoc.id] ?? coStatusOf(activeDoc)}
+          busy={coBusy === activeDoc.id}
+          onSync={() => void coSync(activeDoc)}
+          onPeople={coWritersOf(activeDoc).length ? () => setModal({ type: 'cowriters' }) : undefined}
+        />
+      )}
+
       {activeDoc && activeDoc.pending.length > 0 && hiddenPending[activeDoc.id] !== activeDoc.pending.length && (
         <PendingBanner
           count={activeDoc.pending.length}
@@ -2892,8 +2956,13 @@ export default function App() {
           }}
           onInbox={() => setModal({ type: 'inbox' })}
           onLinks={() => setModal({ type: 'links' })}
+          onCoJoin={joinCoWriting}
+          onPeople={activeDoc && !coWritingOf(activeDoc) ? () => setModal({ type: 'cowriters' }) : undefined}
           onClose={() => setModal({ type: 'none' })}
         />
+      )}
+      {modal.type === 'cowriters' && activeDoc && (
+        <CoWritersPanel doc={activeDoc} me={loadMyName() || rt.someone} onChange={(next) => updateDoc(next.id, () => next)} onClose={() => setModal({ type: 'none' })} />
       )}
       {modal.type === 'wifi' && (
         <WifiDialog me={modal.me} sending={modal.sending} join={modal.join} onReceive={(raw, received) => setModal({ type: 'unpack', raw, received })} onClose={() => setModal({ type: 'none' })} />

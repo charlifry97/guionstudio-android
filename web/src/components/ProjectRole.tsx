@@ -4,11 +4,12 @@ import { useI18n } from '../contexts/I18nContext';
 import { REVIEW_DICT } from '../lib/i18nReview';
 import { roleIn } from '../lib/review';
 
-const ICON = { own: FileText, tutor: GraduationCap, collab: Users };
+const ICON = { own: FileText, tutor: GraduationCap, collab: Users, cowrite: Users };
 const TINT = {
   own: 'bg-black/8 dark:bg-white/10 text-[var(--gs-text)]',
   tutor: 'bg-amber-200 text-amber-950 dark:bg-amber-300/25 dark:text-amber-100',
   collab: 'bg-sky-200 text-sky-950 dark:bg-sky-400/25 dark:text-sky-100',
+  cowrite: 'bg-violet-200 text-violet-950 dark:bg-violet-400/25 dark:text-violet-100',
 };
 
 export function ProjectIcon({ reviewing }: { reviewing: unknown }) {

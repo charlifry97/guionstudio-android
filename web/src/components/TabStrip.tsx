@@ -59,7 +59,7 @@ export function TabStrip({
                 : 'text-[var(--gs-muted)] hover:bg-black/5 dark:hover:bg-white/8 hover:text-[var(--gs-text)]'
             }`}
           >
-            <RoleMark reviewing={doc.extra.reviewing} />
+            <RoleMark reviewing={doc.extra.reviewing ?? doc.extra.cowrite} />
             <span className="truncate" title={displayTitle}>
               {displayTitle}
             </span>

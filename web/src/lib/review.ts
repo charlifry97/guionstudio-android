@@ -386,6 +386,17 @@ export function readReviews(doc: ProjectDocument): Record<string, Review> {
 }
 const putReviews = (doc: ProjectDocument, all: Record<string, Review>) => putExtra(doc, 'reviews', all as unknown as Record<string, unknown>);
 
+/** Cada propuesta con su identificador estable: el mismo cambio da el mismo id en cada sincronización */
+export function idsOf(list: LiveChange[]): [string, Change][] {
+  const seen = new Map<string, number>();
+  return list.map(({ at: _at, ...c }) => {
+    const key = hashOf(JSON.stringify([c.kind, c.scene, c.before, c.after, c.prev ?? '']));
+    const n = seen.get(key) ?? 0;
+    seen.set(key, n + 1);
+    return [n ? `${key}-${n}` : key, c];
+  });
+}
+
 /** Incorpora una devolución: comentarios y propuestas. `null` si es de otro proyecto */
 export function importReturn(doc: ProjectDocument, pack: Pack): { doc: ProjectDocument; review: string; comments: number; changes: number } | null {
   if (pack.kind !== 'return') return null;
@@ -415,12 +426,7 @@ export function importReturn(doc: ProjectDocument, pack: Pack): { doc: ProjectDo
   const changes: Record<string, Change> = Object.fromEntries(Object.entries(known).filter(([, c]) => c.state));
   let added = 0;
   if (pack.mode === 'edit') {
-    const seen = new Map<string, number>();
-    for (const { at: _at, ...c } of changesBetween(pack.base, pack.project)) {
-      const key = hashOf(JSON.stringify([c.kind, c.scene, c.before, c.after, c.prev ?? '']));
-      const n = seen.get(key) ?? 0;
-      seen.set(key, n + 1);
-      const id = n ? `${key}-${n}` : key;
+    for (const [id, c] of idsOf(changesBetween(pack.base, pack.project))) {
       if (changes[id]) continue;
       if (!known[id]) added++;
       changes[id] = c;
@@ -581,9 +587,10 @@ export function waitingOf(doc: ProjectDocument, me: string): { who: string; comm
 
 // ── De quién es un proyecto ──
 
-export type ProjectRole = 'own' | 'tutor' | 'collab';
-/** `reviewing` tal como está en el archivo: solo lo lleva el guion de otra persona */
+export type ProjectRole = 'own' | 'tutor' | 'collab' | 'cowrite';
+/** `reviewing` tal como está en el archivo: solo lo lleva el guion de otra persona. También vale el `cowrite` del coguionista */
 export function roleIn(reviewing: unknown): { kind: ProjectRole; from: string } {
+  if (isRecord(reviewing) && reviewing.role === 'writer') return { kind: 'cowrite', from: str(reviewing.author) };
   if (!isRecord(reviewing) || !str(reviewing.id)) return { kind: 'own', from: '' };
   return { kind: reviewing.mode === 'edit' ? 'collab' : 'tutor', from: str(reviewing.from) };
 }

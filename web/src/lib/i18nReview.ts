@@ -24,7 +24,8 @@ const es = {
     own: 'Tuyo',
     tutor: 'Tutoría',
     collab: 'Colaboración',
-    hint: { own: 'Es tuyo y está en este equipo', tutor: (w: string) => `Guion de ${w}: lo comentas como tutor o tutora`, collab: (w: string) => `Guion de ${w}: colaboras, puedes proponer cambios` },
+    cowrite: 'Coescritura',
+    hint: { own: 'Es tuyo y está en este equipo', tutor: (w: string) => `Guion de ${w}: lo comentas como tutor o tutora`, collab: (w: string) => `Guion de ${w}: colaboras, puedes proponer cambios`, cowrite: (w: string) => `Coescrito con ${w}: tu copia se sincroniza y tus cambios le llegan como propuestas` },
   },
   send: 'Enviar guion', receive: 'Recibir', more: 'Más opciones', otherWays: 'Otras formas de enviarlo', sentLinks: 'Enlaces que he enviado…',
   comment: 'Comentar',
@@ -233,7 +234,7 @@ export type ReviewText = typeof es;
 const en: ReviewText = {
   space: 'Collaboration', spaceHint: 'Send the script to your tutor or a collaborator, and decide here what to accept from what they return.', homeHint: 'Open a script someone sent you to review, or a review returned to you.',
   collaborator: { button: 'Collaborator', title: 'Receive a script or a review', intro: 'Paste the link you were sent.', link: 'Link', open: 'Open', opening: 'Opening…', other: 'Or if it came another way', wifi: 'Over wifi (LAN)…', file: 'Open a file…' },
-  title: 'Comments and review', leave: 'Exit', roles: { own: 'Yours', tutor: 'Tutoring', collab: 'Collaboration', hint: { own: 'It is yours and is on this device', tutor: (w) => `${w}’s script: you comment as a tutor`, collab: (w) => `${w}’s script: you collaborate and can suggest changes` } }, send: 'Send script', receive: 'Receive', more: 'More options', otherWays: 'Other ways to send it', sentLinks: 'Links I have sent…',
+  title: 'Comments and review', leave: 'Exit', roles: { own: 'Yours', tutor: 'Tutoring', collab: 'Collaboration', cowrite: 'Co-writing', hint: { own: 'It is yours and is on this device', tutor: (w) => `${w}’s script: you comment as a tutor`, collab: (w) => `${w}’s script: you collaborate and can suggest changes`, cowrite: (w) => `Co-written with ${w}: your copy syncs and your changes reach them as suggestions` } }, send: 'Send script', receive: 'Receive', more: 'More options', otherWays: 'Other ways to send it', sentLinks: 'Links I have sent…',
   comment: 'Comment', general: 'General comment', generalTitle: 'About the whole script', noPlace: 'No longer have a place in the script', writeComment: 'Write your comment',
   changeText: 'Change text', proposeText: 'Suggest a change', addBelow: 'Add below', writeBelow: 'New text', emptyRemoves: 'Leave it empty to remove the line.', save: 'Save',
   reply: 'Reply', writeReply: 'Write your reply', resolve: 'Resolve', reopen: 'Reopen', resolved: 'Resolved', remove: 'Delete', removed: 'Comment deleted.',
@@ -350,7 +351,7 @@ const en: ReviewText = {
 const fr: ReviewText = {
   space: 'Collaboration', spaceHint: 'Envoyez le scénario à votre tuteur ou à un collaborateur, et décidez ici de ce que vous acceptez de leurs retours.', homeHint: 'Ouvrez un scénario reçu pour révision, ou une révision qui vous est renvoyée.',
   collaborator: { button: 'Collaborateur', title: 'Recevoir un scénario ou une révision', intro: 'Collez le lien qu’on vous a envoyé.', link: 'Lien', open: 'Ouvrir', opening: 'Ouverture…', other: 'Ou s’il est arrivé autrement', wifi: 'Par wifi (LAN)…', file: 'Ouvrir un fichier…' },
-  title: 'Commentaires et révision', leave: 'Quitter', roles: { own: 'À vous', tutor: 'Tutorat', collab: 'Collaboration', hint: { own: 'Il est à vous et se trouve sur cet appareil', tutor: (w) => `Scénario de ${w} : vous le commentez en tutorat`, collab: (w) => `Scénario de ${w} : vous collaborez et pouvez proposer des changements` } }, send: 'Envoyer le scénario', receive: 'Recevoir', more: 'Plus d’options', otherWays: 'Autres façons de l’envoyer', sentLinks: 'Liens que j’ai envoyés…',
+  title: 'Commentaires et révision', leave: 'Quitter', roles: { own: 'À vous', tutor: 'Tutorat', collab: 'Collaboration', cowrite: 'Coécriture', hint: { own: 'Il est à vous et se trouve sur cet appareil', tutor: (w) => `Scénario de ${w} : vous le commentez en tutorat`, collab: (w) => `Scénario de ${w} : vous collaborez et pouvez proposer des changements`, cowrite: (w) => `Coécrit avec ${w} : votre copie se synchronise et vos changements lui arrivent comme propositions` } }, send: 'Envoyer le scénario', receive: 'Recevoir', more: 'Plus d’options', otherWays: 'Autres façons de l’envoyer', sentLinks: 'Liens que j’ai envoyés…',
   comment: 'Commenter', general: 'Commentaire général', generalTitle: 'Sur tout le scénario', noPlace: 'N’ont plus de place dans le scénario', writeComment: 'Écrivez votre commentaire',
   changeText: 'Modifier le texte', proposeText: 'Proposer un changement', addBelow: 'Ajouter dessous', writeBelow: 'Nouveau texte', emptyRemoves: 'Laissez vide pour supprimer la ligne.', save: 'Enregistrer',
   reply: 'Répondre', writeReply: 'Écrivez votre réponse', resolve: 'Résolu', reopen: 'Rouvrir', resolved: 'Résolu', remove: 'Supprimer', removed: 'Commentaire supprimé.',
@@ -467,7 +468,7 @@ const fr: ReviewText = {
 const pt: ReviewText = {
   space: 'Colaboração', spaceHint: 'Envie o roteiro ao seu tutor ou a quem colabora com você e decida aqui o que aceita do que devolverem.', homeHint: 'Abra um roteiro que lhe enviaram para revisar ou uma revisão devolvida.',
   collaborator: { button: 'Colaborador', title: 'Receber um roteiro ou uma revisão', intro: 'Cole o link que lhe enviaram.', link: 'Link', open: 'Abrir', opening: 'Abrindo…', other: 'Ou se chegou de outra forma', wifi: 'Por wifi (LAN)…', file: 'Abrir um arquivo…' },
-  title: 'Comentários e revisão', leave: 'Sair', roles: { own: 'Seu', tutor: 'Tutoria', collab: 'Colaboração', hint: { own: 'É seu e está neste aparelho', tutor: (w) => `Roteiro de ${w}: você comenta na tutoria`, collab: (w) => `Roteiro de ${w}: você colabora e pode propor mudanças` } }, send: 'Enviar roteiro', receive: 'Receber', more: 'Mais opções', otherWays: 'Outras formas de enviar', sentLinks: 'Links que enviei…',
+  title: 'Comentários e revisão', leave: 'Sair', roles: { own: 'Seu', tutor: 'Tutoria', collab: 'Colaboração', cowrite: 'Coescrita', hint: { own: 'É seu e está neste aparelho', tutor: (w) => `Roteiro de ${w}: você comenta na tutoria`, collab: (w) => `Roteiro de ${w}: você colabora e pode propor mudanças`, cowrite: (w) => `Coescrito com ${w}: sua cópia se sincroniza e suas mudanças chegam como propostas` } }, send: 'Enviar roteiro', receive: 'Receber', more: 'Mais opções', otherWays: 'Outras formas de enviar', sentLinks: 'Links que enviei…',
   comment: 'Comentar', general: 'Comentário geral', generalTitle: 'Sobre todo o roteiro', noPlace: 'Já não têm lugar no roteiro', writeComment: 'Escreva o seu comentário',
   changeText: 'Mudar texto', proposeText: 'Propor mudança', addBelow: 'Adicionar abaixo', writeBelow: 'Texto novo', emptyRemoves: 'Se deixar vazio, a linha é removida.', save: 'Salvar',
   reply: 'Responder', writeReply: 'Escreva a sua resposta', resolve: 'Resolvido', reopen: 'Reabrir', resolved: 'Resolvido', remove: 'Apagar', removed: 'Comentário apagado.',

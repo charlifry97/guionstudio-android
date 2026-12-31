@@ -1462,7 +1462,7 @@ export function RecoveryModal({
               <div className="min-w-0">
                 <div className="flex items-center gap-2 text-sm font-semibold">
                   <span className="truncate">{entry.title || t.common.untitled}</span>
-                  <RoleTag onColor reviewing={entry.project.reviewing} />
+                  <RoleTag onColor reviewing={entry.project.reviewing ?? entry.project.cowrite} />
                 </div>
                 <div className="text-xs text-white/75 tabular-nums truncate">
                   {entry.baseFile || t.modals.recovery.newDraft} · {formatTime(entry.savedAt)}

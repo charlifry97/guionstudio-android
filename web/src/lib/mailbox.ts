@@ -5,9 +5,9 @@ import { openWithKey, sealWithKey } from './seal';
 
 /** El buzón de GuionStudio (carpeta buzon/). Vacío: no se ofrece el enlace */
 const DEFAULT_BOX = 'https://guionstudio-buzon.guionstudio.workers.dev';
-const PAGE = 'https://charlifry97.github.io/GuionStudio/revisar.html';
+export const PAGE = 'https://charlifry97.github.io/GuionStudio/revisar.html';
 export const LINK_DAYS = 14;
-const MAX = 5 * 1024 * 1024;
+export const MAX = 5 * 1024 * 1024;
 
 const BOX = 'guionstudio.mailbox.v1';
 const LINKS = 'guionstudio.links.v1';
@@ -41,8 +41,8 @@ export interface SentLink extends OpenLink {
   /** Revisiones ya incorporadas */
   taken: string[];
 }
-const url64 = (b: Uint8Array) => toBase64(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const random = (n: number) => url64(crypto.getRandomValues(new Uint8Array(n)));
+export const url64 = (b: Uint8Array) => toBase64(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export const random = (n: number) => url64(crypto.getRandomValues(new Uint8Array(n)));
 
 export function parseLink(text: string): OpenLink | null {
   const m = text.trim().match(/#v1\.([\w-]{22})\.([\w-]{43})\.([\w+/=-]+)$/);
@@ -69,9 +69,9 @@ export function loadLinks(): SentLink[] {
 const saveLinks = (list: SentLink[]) => localStorage.setItem(LINKS, JSON.stringify(list));
 
 type Net = typeof fetch;
-const go: Net = (...a) => fetch(...a);
+export const go: Net = (...a) => fetch(...a);
 /** Errores: offline, busy (demasiados envíos), too-big, gone, bad-link, failed */
-async function call(net: Net, url: string, init?: RequestInit): Promise<Response> {
+export async function call(net: Net, url: string, init?: RequestInit): Promise<Response> {
   let r: Response;
   try {
     r = await net(url, { ...init, credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' });
@@ -79,9 +79,9 @@ async function call(net: Net, url: string, init?: RequestInit): Promise<Response
     throw new Error('offline');
   }
   if (r.ok) return r;
-  throw new Error(r.status === 404 ? 'gone' : r.status === 413 ? 'too-big' : r.status === 429 ? 'busy' : 'failed');
+  throw new Error(r.status === 404 ? 'gone' : r.status === 413 ? 'too-big' : r.status === 429 ? 'busy' : r.status === 403 ? 'forbidden' : 'failed');
 }
-const body = (b: Uint8Array) => b as unknown as BodyInit;
+export const body = (b: Uint8Array) => b as unknown as BodyInit;
 
 export async function createLink(what: { raw: string; title: string; to: string }, box = mailbox(), net: Net = go): Promise<SentLink> {
   const { bytes, key } = await sealWithKey(what.raw);

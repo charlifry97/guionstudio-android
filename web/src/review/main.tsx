@@ -15,6 +15,8 @@ import { installDeviceClass } from '../lib/device';
 import { createDocFromProject } from '../lib/documents';
 import { REVIEW_DICT } from '../lib/i18nReview';
 import { fetchPack, openedLink, parseLink, rememberOpened, type OpenLink } from '../lib/mailbox';
+import { parseCoLink } from '../lib/coRoom';
+import { COWRITE_DICT } from '../lib/i18nCowrite';
 import { openPack, reviewingOf, signReview, type SendPack } from '../lib/review';
 import { loadUILanguage, serializeProject } from '../lib/storage';
 import type { GuionProjectFile, ProjectDocument, ToastMessage, UILanguage } from '../types/guion';
@@ -47,6 +49,8 @@ function Page() {
   const [incoming, setIncoming] = useState<{ raw: string; link?: OpenLink } | null>(null);
   const [state, setState] = useState<'idle' | 'opening'>('idle');
   const [error, setError] = useState('');
+  /** Un enlace de coescritor no se abre en la web: se explica y se ofrece la app */
+  const [coLink, setCoLink] = useState(false);
   const [giving, setGiving] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [kept, setKept] = useState(true);
@@ -61,6 +65,8 @@ function Page() {
 
   const follow = useCallback(async () => {
     if (!window.location.hash) return;
+    setCoLink(Boolean(parseCoLink(window.location.hash)));
+    if (parseCoLink(window.location.hash)) return;
     const link = parseLink(window.location.hash);
     setError('');
     setState('opening');
@@ -139,7 +145,13 @@ function Page() {
             </div>
           ) : (
             <>
-              {error ? <p role="alert" className="font-medium text-red-700 dark:text-red-300">{error}</p> : <p>{p.intro}</p>}
+              {coLink && (
+                <div className="flex flex-col gap-2">
+                  <p className="font-medium">{COWRITE_DICT[lang].webHint}</p>
+                  <a className={`${btnPrimary} self-start`} href="https://charlifry97.github.io/GuionStudio/" rel="noreferrer">GuionStudio</a>
+                </div>
+              )}
+              {error ? <p role="alert" className="font-medium text-red-700 dark:text-red-300">{error}</p> : !coLink && <p>{p.intro}</p>}
               {before && (
                 <button type="button" className={`${btnPrimary} self-start h-auto min-h-9 py-2 whitespace-normal text-left`} onClick={() => setDoc(before)}>
                   {p.resume}: {reviewingOf(before)!.base.title}

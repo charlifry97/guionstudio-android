@@ -1,18 +1,20 @@
 // «Recibir» en Colaboración y «Colaborador» en Inicio: todo lo que llega de otra persona, por donde llegue.
 import { useState, type FormEvent } from 'react';
-import { FileUp, Inbox, Link2, Wifi } from 'lucide-react';
+import { FileUp, Inbox, Link2, Users, Wifi } from 'lucide-react';
 import { useI18n } from '../contexts/I18nContext';
 import { loadMyName, saveMyName } from '../lib/collaborators';
 import { PROFILE_DICT } from '../lib/i18nProfile';
 import { REVIEW_DICT } from '../lib/i18nReview';
 import { fetchPack, parseLink, type OpenLink } from '../lib/mailbox';
+import { parseCoLink, type CoLink } from '../lib/coRoom';
+import { COWRITE_DICT } from '../lib/i18nCowrite';
 import { unlockPack } from '../lib/received';
 import type { SendPack } from '../lib/review';
 import { useLinkErrors } from './LinkDialogs';
 import { ModalFrame, btnPrimary, btnSecondary, inputCls } from './Modals';
 import { ReceivedPlace, canWifi } from './ReviewDialogs';
 
-export function CollaboratorDialog({ onOpen, onReturned, onWifi, onFile, onInbox, onLinks, onClose }: {
+export function CollaboratorDialog({ onOpen, onReturned, onWifi, onFile, onInbox, onLinks, onCoJoin, onPeople, onClose }: {
   onOpen: (pack: SendPack, me: string, link: OpenLink) => void;
   /** El enlace traía una revisión, no un guion */
   onReturned: (raw: string) => void;
@@ -20,6 +22,10 @@ export function CollaboratorDialog({ onOpen, onReturned, onWifi, onFile, onInbox
   onFile: () => void;
   onInbox: () => void;
   onLinks: () => void;
+  /** Enlace de coescritor */
+  onCoJoin: (link: CoLink) => Promise<void>;
+  /** Coguionistas del proyecto abierto, si es del autor */
+  onPeople?: () => void;
   onClose: () => void;
 }) {
   const { lang } = useI18n();
@@ -42,6 +48,11 @@ export function CollaboratorDialog({ onOpen, onReturned, onWifi, onFile, onInbox
     setBusy(true);
     setError('');
     try {
+      const co = parseCoLink(url);
+      if (co) {
+        saveMyName(me);
+        return await onCoJoin(co);
+      }
       const link = parseLink(url);
       if (!link) throw new Error('bad-link');
       const raw = got?.url === url ? got.raw : await fetchPack(link);
@@ -94,6 +105,7 @@ export function CollaboratorDialog({ onOpen, onReturned, onWifi, onFile, onInbox
               </button>
             )}
             <button type="button" className={btnSecondary} onClick={onLinks}><Link2 className="w-3.5 h-3.5" /> {r.sentLinks}</button>
+            {onPeople && <button type="button" className={btnSecondary} onClick={onPeople}><Users className="w-3.5 h-3.5" /> {COWRITE_DICT[lang].open}</button>}
           </div>
         </section>
       </div>

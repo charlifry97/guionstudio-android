@@ -215,11 +215,11 @@ export function HomeView({
                         onDoubleClick={(e) => onOpenRecent(entry, e.currentTarget)}
                         className="group flex-1 min-w-0 flex items-center gap-3 px-3 py-2.5 rounded-lg text-left hover:bg-black/5 dark:hover:bg-white/5 transition-colors cursor-pointer"
                       >
-                        <ProjectIcon reviewing={entry.project.reviewing} />
+                        <ProjectIcon reviewing={entry.project.reviewing ?? entry.project.cowrite} />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 text-sm font-semibold text-[var(--gs-text)]">
                             <span className="truncate">{entry.title || entry.name}</span>
-                            <RoleTag reviewing={entry.project.reviewing} />
+                            <RoleTag reviewing={entry.project.reviewing ?? entry.project.cowrite} />
                           </div>
                           <div className="text-xs text-[var(--gs-muted)] truncate">
                             {entry.name}
