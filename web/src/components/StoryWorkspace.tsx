@@ -415,7 +415,7 @@ export function StoryWorkspace({
           <div
             key={activeSection}
             data-gs-paper-target="true"
-            className="gs-paper-surface gs-sheet-swap w-full min-h-[580px] h-fit flex flex-col relative rounded-sm px-[max(1.25rem,7%)] py-10 mb-8"
+            className="gs-morph-story gs-paper-surface gs-sheet-swap w-full min-h-[580px] h-fit flex flex-col relative rounded-sm px-[max(1.25rem,7%)] py-10 mb-8"
             style={{
               // Un A4 al tamaño elegido; si no cabe, se estrecha y el texto se recoloca
               maxWidth: `${(A4.width * zoom) / 100}px`,

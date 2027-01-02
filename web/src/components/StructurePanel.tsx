@@ -14,6 +14,7 @@ import { useI18n } from '../contexts/I18nContext';
 import { rectOf } from './RolesEditor';
 import type { Anchor } from './CharacterBox';
 import type { OutlineItem, SidebarTab } from '../types/guion';
+import { crossfade } from '../lib/motion';
 
 interface StructurePanelProps {
   text: string;
@@ -325,7 +326,7 @@ export function StructurePanel({
                 type="button"
                 title={label}
                 aria-label={label}
-                onClick={() => setActiveTab(key)}
+                onClick={() => crossfade(() => setActiveTab(key), null, 'outline')}
                 className={`relative z-10 h-8 rounded-md flex items-center justify-center transition-colors cursor-pointer ${
                   active
                     ? 'text-[var(--gs-text)]'
@@ -365,7 +366,7 @@ export function StructurePanel({
       <div
         ref={listRef}
         key={activeTab}
-        className={`gs-panel-swap flex-1 overflow-y-auto p-2 flex flex-col gap-1 ${drag?.active ? 'gs-dragging' : ''}`}
+        className={`gs-morph-outline gs-panel-swap flex-1 overflow-y-auto p-2 flex flex-col gap-1 ${drag?.active ? 'gs-dragging' : ''}`}
       >
         {activeTab === 'outline' && (
           <>

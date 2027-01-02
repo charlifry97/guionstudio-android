@@ -289,3 +289,14 @@ html.gs-glass.dark .gs-tpl-badge,
 html.gs-glass.dark .gs-tpl-chip { background: rgba(255, 255, 255, 0.1) !important; }
 html.gs-glass .gs-tpl-preview { border-radius: 16px !important; background: rgba(255, 255, 255, 0.3) !important; box-shadow: var(--gs-glass-rim); }
 html.gs-glass.dark .gs-tpl-preview { background: rgba(255, 255, 255, 0.06) !important; }
+
+/* ── Texto que se transforma (Historia y panel lateral): el de antes se desvanece y desenfoca; el nuevo aparece nítido ── */
+html[data-morph='story'] .gs-morph-story,
+html[data-morph='outline'] .gs-morph-outline { view-transition-name: gs-morph; }
+::view-transition-old(gs-morph) { animation: gs-morph-out 240ms var(--gs-ease-out) both; }
+::view-transition-new(gs-morph) { animation: gs-morph-in 320ms var(--gs-ease-out) both; }
+@keyframes gs-morph-out { to { opacity: 0; filter: blur(6px); transform: scale(0.985); } }
+@keyframes gs-morph-in { from { opacity: 0; filter: blur(6px); transform: translateY(6px); } }
+/* Durante la transformación no se suman las entradas de siempre */
+html[data-morph] .gs-panel-swap,
+html[data-morph] .gs-sheet-swap { animation: none !important; }

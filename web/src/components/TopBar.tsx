@@ -110,7 +110,7 @@ export function TopBar({
   const headerRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const stops = [
-      rightControlsRef.current && magnify(rightControlsRef.current, { peak: 1.28, origin: 'center top' }),
+      rightControlsRef.current && magnify(rightControlsRef.current, { peak: 1.28, origin: 'center top', iconOnly: true }),
       headerRef.current && magnify(headerRef.current, { selector: '.gs-views > button', peak: 1.18, sigma: 60 }),
     ];
     return () => stops.forEach((stop) => stop && stop());

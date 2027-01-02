@@ -2606,8 +2606,10 @@ export default function App() {
               pendingJump={storyJump}
               onJumpConsumed={() => setStoryJump(null)}
               onSelectSection={(sec) => {
-                setPeople(null);
-                updateDoc(activeDoc.id, (d) => ({ ...d, activeStorySection: sec }));
+                crossfade(() => {
+                  setPeople(null);
+                  updateDoc(activeDoc.id, (d) => ({ ...d, activeStorySection: sec }));
+                }, null, 'story');
               }}
               peopleCount={peopleCount}
               onShowPeople={() => setPeople((v) => (v?.docId === activeDoc.id ? v : { docId: activeDoc.id, tab: 'list' }))}

@@ -6,10 +6,12 @@ type WithTransition = Document & { startViewTransition?: (update: () => void) =>
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Cambia la vista con un fundido: la de antes se va mientras llega la nueva */
-export function crossfade(update: () => void, shared?: Element | null): void {
+export function crossfade(update: () => void, shared?: Element | null, morph?: 'story' | 'outline'): void {
   const doc = document as WithTransition;
   if (!doc.startViewTransition || reduced()) return update();
   const root = document.documentElement;
+  // Texto que se transforma: solo esa zona se funde y se desenfoca; el resto no se mueve
+  if (morph) root.dataset.morph = morph;
   // Elemento compartido: lo pulsado crece hasta ser la hoja del guion
   const el = shared instanceof HTMLElement ? shared : null;
   if (el) {
@@ -19,6 +21,7 @@ export function crossfade(update: () => void, shared?: Element | null): void {
   root.classList.add('gs-vt');
   const done = () => {
     root.classList.remove('gs-vt', 'gs-sharing');
+    delete root.dataset.morph;
     if (el) el.style.viewTransitionName = '';
   };
   try {
@@ -37,7 +40,7 @@ export function crossfade(update: () => void, shared?: Element | null): void {
 /** Iconos que crecen al acercar el ratón, con la curva de campana del referente: el más cercano crece más y los vecinos lo acompañan con menos intensidad. Devuelve cómo quitarlo */
 export function magnify(
   bar: HTMLElement,
-  { sigma = 38, peak = 1.6, selector = ':scope > button, :scope > * > button', origin = 'center' } = {}
+  { sigma = 38, peak = 1.6, selector = ':scope > button, :scope > * > button', origin = 'center', iconOnly = false } = {}
 ): () => void {
   if (reduced() || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return () => undefined;
   // Se buscan en cada movimiento: las vistas aparecen y desaparecen al abrir o cerrar un guion
@@ -47,11 +50,13 @@ export function magnify(
       const r = b.getBoundingClientRect();
       const d = Math.abs(e.clientX - (r.left + r.width / 2));
       const s = 1 + (peak - 1) * Math.exp(-(d * d) / (2 * sigma * sigma));
-      b.style.transformOrigin = origin;
-      b.style.transform = s > 1.001 ? `scale(${s.toFixed(3)})` : '';
+      // iconOnly: crece el dibujo, el botón se queda en su sitio y de su tamaño
+      const t = (iconOnly && b.querySelector<SVGElement>('svg')) || b;
+      t.style.transformOrigin = origin;
+      t.style.transform = s > 1.001 ? `scale(${s.toFixed(3)})` : '';
     }
   };
-  const leave = () => items().forEach((b) => (b.style.transform = ''));
+  const leave = () => items().forEach((b) => ((((iconOnly && b.querySelector<SVGElement>('svg')) || b) as HTMLElement | SVGElement).style.transform = ''));
   bar.addEventListener('pointermove', move);
   bar.addEventListener('pointerleave', leave);
   bar.classList.add('gs-dock');
