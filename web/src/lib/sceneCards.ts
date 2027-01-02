@@ -112,9 +112,6 @@ export const hasUserWork = (cards: SceneCards): boolean =>
 /** «replace»: se ha abierto otra versión del guion, no una edición de esta */
 export type EditKind = 'edit' | 'replace';
 
-export const cardAt = (cards: SceneCards, offset: number): PlacedCard | undefined =>
-  cards.placed.find((c) => c.offset === offset);
-
 const isHeading = (line: string) => {
   const s = line.trim();
   const forced = forcedType(s);

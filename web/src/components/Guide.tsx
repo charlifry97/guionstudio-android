@@ -1,91 +1,116 @@
-// Guía de uso: un foco sobre cada parte del programa y uno de los tres personajes que la explica.
-import { useEffect, useLayoutEffect, useState } from 'react';
+// Guía de uso: un foco sobre cada parte del programa y Rec, Stop o Play, que la explican con sus ruiditos desde una pompa.
+// Solo sale una criatura a la vez. El movimiento lo lleva src/lib/guideStage.ts.
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Volume2, VolumeX } from 'lucide-react';
 import { useI18n } from '../contexts/I18nContext';
-import { GUIDE_DICT, GUIDE_STEPS } from '../lib/guide';
+import { GUIDE_DICT, GUIDE_NAMES, GUIDE_WHO, guidePages, guideSound, setGuideSound, type GuidePart } from '../lib/guide';
+import { createStage, type Stage } from '../lib/guideStage';
 import { GuideCharacter } from './GuideCharacter';
-import { btnPrimary, btnSecondary } from './Modals';
 
 type Box = { top: number; left: number; width: number; height: number } | null;
 const PAD = 8;
+const boxOf = (target?: string): Box => {
+  const r = target ? document.querySelector<HTMLElement>(target)?.getBoundingClientRect() : null;
+  return r && r.width > 0 && r.height > 0 ? { top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 } : null;
+};
 
-export function Guide({ onClose }: { onClose: () => void }) {
+export function Guide({ part, onClose }: { part: GuidePart; onClose: (done: boolean) => void }) {
   const { lang } = useI18n();
   const d = GUIDE_DICT[lang];
+  const pages = useMemo(() => guidePages(part, lang), [part, lang]);
   const [i, setI] = useState(0);
   const [box, setBox] = useState<Box>(null);
-  const [typed, setTyped] = useState(0);
-  const step = GUIDE_STEPS[i];
-  const text = d.steps[i];
-  const last = i === GUIDE_STEPS.length - 1;
+  const [sound, setSound] = useState(guideSound);
+  const soundNow = useRef(sound);
+  const root = useRef<HTMLDivElement>(null);
+  const stage = useRef<Stage | null>(null);
+  const page = pages[i];
+  const last = i === pages.length - 1;
 
-  // Dónde está lo que se señala (si no se ve, el paso va en el centro)
   useLayoutEffect(() => {
-    const measure = () => {
-      const el = step.target ? document.querySelector<HTMLElement>(step.target) : null;
-      const r = el?.getBoundingClientRect();
-      setBox(r && r.width > 0 && r.height > 0 ? { top: r.top - PAD, left: r.left - PAD, width: r.width + PAD * 2, height: r.height + PAD * 2 } : null);
+    const s = (stage.current = createStage(root.current!));
+    return () => {
+      s.stop();
+      stage.current = null;
     };
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [step]);
+  }, []);
 
-  // El personaje «habla» mientras aparece el texto
+  const show = useCallback(() => {
+    // Dónde está lo que se señala (si no se ve, el paso va en el centro)
+    const b = boxOf(page.target);
+    setBox(b);
+    // Al saludar o despedirse se pasan el turno solos
+    stage.current?.show({ who: page.who, text: page.text, box: b, sound: soundNow.current, onSpoken: () => page.passes && setI((n) => Math.min(pages.length - 1, n + 1)) });
+  }, [page, pages]);
+  useLayoutEffect(show, [show]);
   useEffect(() => {
-    setTyped(0);
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return setTyped(text.length);
-    const id = window.setInterval(() => setTyped((n) => (n >= text.length ? (window.clearInterval(id), n) : n + 2)), 18);
-    return () => window.clearInterval(id);
-  }, [text]);
+    let wait = 0;
+    const again = () => {
+      window.clearTimeout(wait);
+      wait = window.setTimeout(show, 150);
+    };
+    window.addEventListener('resize', again);
+    return () => {
+      window.clearTimeout(wait);
+      window.removeEventListener('resize', again);
+    };
+  }, [show]);
 
+  const next = useCallback(() => (last ? onClose(true) : setI((n) => n + 1)), [last, onClose]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onClose(false);
       // Intro ya lo recoge el botón con el foco
-      if (e.key === 'ArrowRight') (last ? onClose() : setI((n) => n + 1));
+      if (e.key === 'ArrowRight') next();
       if (e.key === 'ArrowLeft') setI((n) => Math.max(0, n - 1));
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [last, onClose]);
+  }, [next, onClose]);
 
-  // La burbuja va debajo de lo señalado, o encima si no cabe; sin foco, en el centro
-  const below = box ? box.top + box.height + 220 < window.innerHeight : true;
-  const bubble: React.CSSProperties = box
-    ? { position: 'fixed', left: Math.min(Math.max(12, box.left), window.innerWidth - 372), ...(below ? { top: box.top + box.height + 12 } : { bottom: window.innerHeight - box.top + 12 }) }
-    : { position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%, -50%)' };
+  const toggleSound = () => {
+    soundNow.current = !sound;
+    setGuideSound(!sound);
+    setSound(!sound);
+    if (sound) stage.current?.hush();
+    else show();
+  };
 
   return (
-    <div className="gs-guide fixed inset-0 z-[200]" role="dialog" aria-modal="true" aria-label={d.menu}>
+    <div ref={root} className="gs-guide fixed inset-0 z-[200] overflow-clip" role="dialog" aria-modal="true" aria-label={d.menu}>
       {/* Foco: todo oscuro menos lo que se explica */}
-      {box ? (
-        <div className="gs-guide-spot fixed rounded-xl pointer-events-none" style={{ ...box, boxShadow: '0 0 0 9999px rgba(12, 14, 20, 0.62)' }} />
-      ) : (
-        <div className="fixed inset-0 bg-[rgba(12,14,20,0.62)]" />
-      )}
-      <div style={bubble} className="gs-guide-bubble w-[min(360px,calc(100vw-24px))] rounded-2xl bg-[var(--gs-popover-bg)] text-[var(--gs-text)] border border-[var(--gs-border)] shadow-2xl p-4 flex flex-col gap-3">
-        <div className="flex items-end gap-3">
-          {last || i === 0 ? (
-            <div className="flex -space-x-3">
-              {(['circle', 'square', 'triangle'] as const).map((w) => <GuideCharacter key={w} who={w} talking={typed < text.length} size={52} label={d.names[w]} />)}
-            </div>
-          ) : (
-            <GuideCharacter who={step.who} talking={typed < text.length} label={d.names[step.who]} />
-          )}
-          <span className="text-xs font-semibold text-[var(--gs-muted)]">{i === 0 || last ? `${d.names.circle}, ${d.names.square}, ${d.names.triangle}` : d.names[step.who]}</span>
-        </div>
-        <p className="text-sm leading-relaxed min-h-[3.5rem]" aria-live="polite">
-          {text.slice(0, typed)}
+      {box ? <div className="gs-guide-spot fixed rounded-xl pointer-events-none" style={box} /> : <div className="fixed inset-0 bg-[rgba(12,14,20,0.62)]" />}
+      <div data-piece="card" className="gs-guide-card" onClick={() => stage.current?.finish()}>
+        <canvas data-piece="film" aria-hidden="true" />
+        <p className="sr-only" aria-live="polite">{`${GUIDE_NAMES[page.who]}: ${page.text}`}</p>
+        <p data-piece="words" className="gs-guide-words" aria-hidden="true">
+          {page.text.split(/\s+/).map((w, n) => (
+            <Fragment key={`${i}-${n}`}>
+              <span>{w}</span>{' '}
+            </Fragment>
+          ))}
         </p>
-        <div className="flex items-center gap-2">
-          <div className="flex gap-1 mr-auto" aria-hidden="true">
-            {GUIDE_STEPS.map((_, n) => <span key={n} className={`w-1.5 h-1.5 rounded-full ${n === i ? 'bg-[var(--gs-text)]' : 'bg-[var(--gs-border)]'}`} />)}
+        <div data-piece="foot" className="gs-guide-foot">
+          <div className="flex items-center gap-1.5">
+            <b>{GUIDE_NAMES[page.who]}</b>
+            <button type="button" className="gs-guide-icon" aria-pressed={sound} aria-label={sound ? d.soundOff : d.soundOn} title={sound ? d.soundOff : d.soundOn} onClick={toggleSound}>
+              {sound ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+            </button>
+            {pages.length > 1 && (
+              <span className="ml-auto flex gap-1" aria-hidden="true">
+                {pages.map((_, n) => <i key={n} className={`w-1.5 h-1.5 rounded-full ${n === i ? 'bg-white' : 'bg-white/30'}`} />)}
+              </span>
+            )}
           </div>
-          {!last && <button type="button" className="text-xs underline underline-offset-2 text-[var(--gs-muted)] cursor-pointer" onClick={onClose}>{d.skip}</button>}
-          {i > 0 && <button type="button" className={btnSecondary} onClick={() => setI(i - 1)}>{d.back}</button>}
-          <button type="button" autoFocus className={btnPrimary} onClick={() => (last ? onClose() : setI(i + 1))}>{last ? d.done : d.next}</button>
+          <div className="flex items-center justify-end gap-2">
+            {!last && <button type="button" className="gs-guide-skip mr-auto" onClick={() => onClose(false)}>{d.skip}</button>}
+            {i > 0 && <button type="button" className="gs-guide-btn" onClick={() => setI(i - 1)}>{d.back}</button>}
+            <button type="button" autoFocus className="gs-guide-btn gs-guide-go" onClick={next}>{last ? (part === 'editor' ? d.done : d.gotIt) : d.next}</button>
+          </div>
         </div>
       </div>
+      <div data-piece="drops" className="absolute inset-0 pointer-events-none" aria-hidden="true" />
+      {GUIDE_WHO.map((who) => <GuideCharacter key={who} who={who} />)}
     </div>
   );
 }

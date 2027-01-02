@@ -164,7 +164,7 @@ SECUENCIA 3: PRIMER PUNTO DE GIRO
 
 EXT. OCÉANO ABIERTO - DÍA
 
-Marlín decide abandonar el único lugar donde se sentía seguro y lanzarse al inmenso océano para encontrar a su hijo, topándose con DORY, una pez olvidadiza pero intrépida.
+Marlín decide abandonar el único lugar donde se sentía seguro y lanzarse al inmenso océano para encontrar a su hijo, topándose con DORY, una pececilla olvidadiza pero intrépida.
 
 CORTE A:
 
@@ -687,7 +687,3 @@ export const SCRIPT_TEMPLATES: readonly ScriptTemplate[] = [
     beatsPreview: [],
   },
 ];
-
-export function getTemplateById(id: TemplateId): ScriptTemplate {
-  return SCRIPT_TEMPLATES.find((t) => t.id === id) ?? SCRIPT_TEMPLATES[SCRIPT_TEMPLATES.length - 1];
-}

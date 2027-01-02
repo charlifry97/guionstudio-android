@@ -9,7 +9,7 @@ export interface DriveFile {
   md5Checksum?: string;
   parents?: string[];
 }
-type Code = 'offline' | 'auth' | 'quota' | 'not-found' | 'bad-email' | 'failed';
+type Code = 'offline' | 'auth' | 'cancelled' | 'quota' | 'not-found' | 'bad-email' | 'failed';
 export class DriveError extends Error {
   constructor(public code: Code) {
     super(code);

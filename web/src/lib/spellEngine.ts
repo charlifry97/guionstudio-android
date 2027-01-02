@@ -20,14 +20,8 @@ export const SPELL_LANGUAGES: readonly SpellLanguageMeta[] = [
   { code: 'it_IT', label: 'Italiano', shortLabel: 'IT', bcp47: 'it-IT', region: 'Italia' },
 ] as const;
 
-export const SPELL_LANGUAGE_CODES: readonly SpellLanguage[] = SPELL_LANGUAGES.map((l) => l.code);
-
 export function getSpellLanguageMeta(code: SpellLanguage): SpellLanguageMeta {
   return SPELL_LANGUAGES.find((l) => l.code === code) ?? SPELL_LANGUAGES[0];
-}
-
-export function isValidSpellLanguage(value: string): value is SpellLanguage {
-  return SPELL_LANGUAGE_CODES.includes(value as SpellLanguage);
 }
 
 // Common screenplay abbreviations and technical tags that should never be flagged
@@ -95,10 +89,6 @@ export function getDictionaryStatus(lang: SpellLanguage): 'idle' | 'loading' | '
   if (loadingPromises.has(lang)) return 'loading';
   if (failedLangs.has(lang)) return 'error';
   return 'idle';
-}
-
-export function getLoadedLanguages(): SpellLanguage[] {
-  return Array.from(loadedCheckers.keys());
 }
 
 export async function loadDictionary(lang: SpellLanguage): Promise<NSpellInstance> {

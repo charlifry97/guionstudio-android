@@ -198,6 +198,17 @@ export function extractCharacters(
   return chars;
 }
 
+/** La locación y el momento del día de un encabezado de escena: «EXT. PANTANO - DÍA» → PANTANO y DÍA */
+export function sceneParts(heading: string): { location: string; time: string } {
+  const line = heading.trim();
+  // Escena forzada con punto: la locación es lo que va antes de « - » (la hora)
+  const forced = /^\.(?=\S)/.test(line);
+  const parts = (forced ? line.slice(1) : line).split(/\s+-\s+/);
+  const time = parts.length > 1 ? parts[parts.length - 1].trim() : '';
+  const location = forced ? parts[0].trim() : (SCENE_LOC_RE.exec(line)?.[2] ?? '').trim();
+  return { location, time };
+}
+
 export function extractLocations(
   text: string,
   classified?: ClassifiedLine[]
@@ -206,16 +217,10 @@ export function extractLocations(
   const seen = new Set<string>();
   for (const row of classified ?? classify(text)) {
     if (row.cls === 'SCENE') {
-      const line = text.slice(row.start, row.end).trim();
-      // Escena forzada con punto: la locación es lo que va antes de « - » (la hora)
-      const forced = /^\.(?=\S)/.test(line) ? line.slice(1).split(/\s+-\s+/)[0] : null;
-      const match = forced === null ? SCENE_LOC_RE.exec(line) : null;
-      if (forced !== null || match) {
-        const loc = (forced ?? match![2]).trim();
-        if (loc && !seen.has(loc)) {
-          seen.add(loc);
-          locs.push(loc);
-        }
+      const loc = sceneParts(text.slice(row.start, row.end)).location;
+      if (loc && !seen.has(loc)) {
+        seen.add(loc);
+        locs.push(loc);
       }
     }
   }
@@ -225,11 +230,6 @@ export function extractLocations(
 export function wordCount(text: string): number {
   const matches = text.match(/[A-Za-zÀ-ÖØ-öø-ÿ0-9_]+/g);
   return matches ? matches.length : 0;
-}
-
-export function pageEstimate(text: string): number {
-  const lines = (text.match(/\n/g)?.length ?? 0) + 1;
-  return Math.max(1.0, Math.round((lines / 55) * 10) / 10);
 }
 
 export function paragraphCount(text: string): number {
@@ -267,25 +267,6 @@ export function outlineParents(outline: OutlineItem[]): Array<string | null> {
     stack.push({ level, type: kind, index: i });
   }
   return parents;
-}
-
-export function outlineMoveFlags(outline: OutlineItem[]): Array<[boolean, boolean]> {
-  const parents = outlineParents(outline);
-  const groups = new Map<string, number[]>();
-  outline.forEach((item, i) => {
-    const key = `${item.type}|${parents[i] ?? 'ROOT'}`;
-    const list = groups.get(key) ?? [];
-    list.push(i);
-    groups.set(key, list);
-  });
-
-  const flags: Array<[boolean, boolean]> = outline.map(() => [false, false]);
-  for (const members of groups.values()) {
-    members.forEach((itemIdx, pos) => {
-      flags[itemIdx] = [pos > 0, pos < members.length - 1];
-    });
-  }
-  return flags;
 }
 
 export type BlockSpans = [number, number, number, number];

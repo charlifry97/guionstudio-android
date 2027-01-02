@@ -8,6 +8,7 @@ import { loadMyName } from '../lib/collaborators';
 import { CONTACT, backupProfile, createProfile, penName, publishIfNeeded, restoreProfile, retireProfile, updateProfile, useMyself, useProfileState, type ProfileData } from '../lib/profile';
 import { safeFileStem } from '../lib/parser';
 import { showNumber } from '../lib/writerId';
+import { googleSession } from '../lib/googleSession';
 import { useLinkErrors } from './LinkDialogs';
 import { ModalFrame, btnPrimary, btnSecondary, inputCls } from './Modals';
 
@@ -23,7 +24,7 @@ const Tick = ({ on, set, label, note }: { on: boolean; set: (v: boolean) => void
   </label>
 );
 
-export function ProfileDialog({ first, onDevice, onClose }: { /** Pasar la firma entre dispositivos por la red local */ onDevice: () => void; /** Se ofrece sola al abrir el programa */ first?: boolean; onClose: () => void }) {
+export function ProfileDialog({ first, onDevice, onGoogle, onClose }: { /** Pasar la firma entre dispositivos por la red local */ onDevice: () => void; /** Entrar con Google para enlazar el perfil */ onGoogle: () => void; /** Se ofrece sola al abrir el programa */ first?: boolean; onClose: () => void }) {
   const { t, lang } = useI18n();
   const p = PROFILE_DICT[lang];
   const own = useMyself();
@@ -61,6 +62,13 @@ export function ProfileDialog({ first, onDevice, onClose }: { /** Pasar la firma
       setNote(own ? p.saved : p.created);
       publish();
     });
+  };
+  // Enlazar o desenlazar la cuenta de Google se guarda al momento si ya hay perfil
+  const google = googleSession();
+  const account = google.available ? google.account() : null;
+  const link = (next: ProfileData) => {
+    setData(next);
+    if (own) void run(async () => { setData((await updateProfile(next)).data); setNote(p.saved); });
   };
   const restore = (e: FormEvent) => {
     e.preventDefault();
@@ -152,6 +160,23 @@ export function ProfileDialog({ first, onDevice, onClose }: { /** Pasar la firma
             <button type="button" className={btnSecondary} onClick={onDevice}>{p.have}</button>
             <button type="button" className={btnSecondary} onClick={() => setRestoring(true)}>{p.restore}</button>
           </div>
+        )}
+        {google.available && (
+          <section className={box}>
+            <h3 className="text-xs font-semibold">{p.google.title}</h3>
+            {data.google ? (
+              <div className="flex flex-wrap items-center gap-2">
+                {data.google.picture && <img src={data.google.picture} alt="" referrerPolicy="no-referrer" className="w-8 h-8 rounded-full" onError={(e) => { e.currentTarget.hidden = true; }} />}
+                <span className="flex-1 min-w-40 break-all">{p.google.linked(data.google.email)}</span>
+                <button type="button" className={btnSecondary} disabled={busy} onClick={() => link({ ...data, google: undefined })}>{p.google.unlink}</button>
+              </div>
+            ) : account ? (
+              <button type="button" className={`${btnSecondary} self-start`} disabled={busy} onClick={() => link({ ...data, name: data.name || account.name, email: data.email || account.email, google: { email: account.email, picture: account.picture } })}>{p.google.link(account.email)}</button>
+            ) : (
+              <button type="button" className={`${btnSecondary} self-start`} onClick={onGoogle}>{p.google.signIn}</button>
+            )}
+            <p className={hint}>{p.google.hint}</p>
+          </section>
         )}
         {own && (
           <section className={box}>

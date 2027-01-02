@@ -4,6 +4,8 @@ import { DriveError, type Drive } from './drive';
 import { CLOUD_FOLDER, cloudKey, syncCloud, isScript, type CloudResult, type CloudState, type LocalFile } from './driveSync';
 import { folderRequest, fromBase64, toBase64, type FolderReply } from './folderBridge';
 import { hashOf } from './hash';
+import { parseImportedFile } from './storage';
+import type { RecentProjectEntry } from '../types/guion';
 
 type Req = (project: string, action: string, extra?: Record<string, string>) => Promise<FolderReply>;
 const STATE = 'guionstudio.drive.state.v1';
@@ -76,6 +78,25 @@ export async function syncMotherFolder(projects: string[], d: Drive, req: Req = 
   localStorage.setItem(STATE, JSON.stringify(result.state));
   const written = ({ path }: { path: string }) => !failed.includes(path);
   return { ...result, download: result.download.filter(written), merged: result.merged.filter(written), failed };
+}
+
+/** Proyectos que llegan de Drive y este dispositivo no conocía: entran en Recientes, con su versión más alta */
+export function arrivedProjects(download: { path: string; text: string }[], known: string[], now = Date.now()): RecentProjectEntry[] {
+  const seen = new Set(known.filter(Boolean).map(cloudKey));
+  const last = new Map<string, { path: string; text: string }>();
+  for (const f of [...download].sort((a, b) => a.path.localeCompare(b.path, 'es', { numeric: true }))) {
+    const project = f.path.split('/')[0];
+    if (isScript(f.path) && !seen.has(project)) last.set(project, f);
+  }
+  return [...last].flatMap(([title, { path, text }]) => {
+    const name = path.split('/').pop()!;
+    try {
+      const { project, isProject } = parseImportedFile(text, name);
+      return isProject ? [{ id: `recent-${name}`, name, title: project.title || title, updatedAt: now, project }] : [];
+    } catch {
+      return []; // un archivo dañado no impide ver los demás
+    }
+  });
 }
 
 /** Una pasada cada vez: si hay una en marcha, se espera a que acabe; now() avisa de los errores */

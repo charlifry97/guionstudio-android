@@ -69,7 +69,7 @@ export function googleAuth(native: GoogleNative | null, net: typeof fetch = (...
   // Vía de token directo (Android)
   async function granted(interactive: boolean): Promise<string> {
     const g = await native!.grant!(interactive);
-    if (!g) throw new DriveError('auth');
+    if (!g) throw new DriveError(interactive ? 'cancelled' : 'auth');
     access = { token: g.token, until: now() + (g.expiresIn - 60) * 1000 };
     return g.token;
   }

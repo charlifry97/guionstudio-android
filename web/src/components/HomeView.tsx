@@ -10,8 +10,13 @@ import {
   Search,
   RefreshCw,
   Folder,
+  LogIn,
 } from 'lucide-react';
 import { REVIEW_DICT } from '../lib/i18nReview';
+import { PROFILE_DICT } from '../lib/i18nProfile';
+import { googleSession } from '../lib/googleSession';
+import { GOOGLE_DICT } from '../lib/i18nGoogle';
+import { btnPrimary, btnSecondary } from './Modals';
 import { WriterNumber } from './WriterNumber';
 import { ProjectIcon, RoleTag } from './ProjectRole';
 import { useI18n } from '../contexts/I18nContext';
@@ -72,6 +77,20 @@ export function HomeView({
   reviews,
 }: HomeViewProps) {
   const { t, lang } = useI18n();
+  // Entrar con Google (o registrarse, que es lo mismo): la primera vez se pregunta; después, el botón junto al número
+  const w = PROFILE_DICT[lang].welcome;
+  const google = googleSession();
+  const account = google.available ? google.account() : null;
+  const [welcome, setWelcome] = useState(() => localStorage.getItem('guionstudio.welcome.google') !== 'done');
+  const dismissWelcome = () => {
+    localStorage.setItem('guionstudio.welcome.google', 'done');
+    setWelcome(false);
+  };
+  // La cuenta la abre la app (useCloudSync escucha este aviso); al entrar, lo guardado en Drive llega a Recientes
+  const askGoogle = () => {
+    dismissWelcome();
+    window.dispatchEvent(new Event('gs-ask-google'));
+  };
   const [localFilter, setLocalFilter] = useState('');
 
   const filteredLocal = useMemo(() => {
@@ -175,6 +194,17 @@ export function HomeView({
         </div>
         </div>
 
+        {google.available && !account && welcome && (
+          <div className="gs-enter rounded-xl border border-[var(--gs-border)] bg-[var(--gs-card-bg)] p-4 flex flex-wrap items-center gap-3">
+            <div className="flex-1 min-w-52">
+              <p className="text-sm font-semibold text-[var(--gs-text)]">{w.ask}</p>
+              <p className="text-sm text-[var(--gs-muted)]">{w.why}</p>
+            </div>
+            <button type="button" className={btnPrimary} onClick={askGoogle}>{w.signIn}</button>
+            <button type="button" className={btnSecondary} onClick={dismissWelcome}>{w.later}</button>
+          </div>
+        )}
+
         {/* Proyectos recientes */}
         <section data-guide="recents" className="gs-enter" style={{ animationDelay: '70ms' }}>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-3">
@@ -184,7 +214,27 @@ export function HomeView({
                 {recents.length} {recents.length === 1 ? t.common.project : t.common.projects}
               </span>
             )}
-            <div className="sm:ml-auto max-w-full"><WriterNumber name /></div>
+            <div className="sm:ml-auto max-w-full flex flex-wrap items-center gap-x-3 gap-y-1">
+              {account ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-[var(--gs-muted)] min-w-0">
+                    {account.picture && <img src={account.picture} alt="" referrerPolicy="no-referrer" className="w-5 h-5 rounded-full" onError={(e) => { e.currentTarget.hidden = true; }} />}
+                    <span className="truncate">{account.email}</span>
+                  </span>
+                ) : (
+                  // Sin Google en este sistema (el navegador) se ve igual, desactivado y diciendo dónde funciona
+                  <button
+                    type="button"
+                    onClick={askGoogle}
+                    disabled={!google.available}
+                    title={google.available ? undefined : GOOGLE_DICT[lang].onlyApp}
+                    className="gs-press inline-flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold border border-[var(--gs-border)] text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    {w.signIn}
+                  </button>
+                )}
+              <WriterNumber name />
+            </div>
           </div>
 
           {recents.length === 0 ? (

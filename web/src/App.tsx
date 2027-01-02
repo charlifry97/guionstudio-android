@@ -133,26 +133,24 @@ import { LinksDialog } from './components/LinkDialogs';
 import { CollaboratorDialog } from './components/CollaboratorDialog';
 import { CoWritersPanel } from './components/CoWritersPanel';
 import { CoSyncBar } from './components/CoSyncBar';
-import { crossfade } from './lib/motion';
+import { crossfade, markVtBorn } from './lib/motion';
 import { Guide } from './components/Guide';
-import { guideSeen, markGuideSeen } from './lib/guide';
-import { coStatusOf, syncProject, type CoStatus } from './lib/coSync';
-import { coFolderOf, updateCoFolder } from './lib/coDrive';
-import { cloudStatus, oneAtATime, syncMotherFolder } from './lib/cloudFolder';
-import { DriveError } from './lib/drive';
-import { isOnlineMode, setOnlineMode } from './lib/online';
+import { guidePending, markGuideSeen, viewPending, type GuidePart, type GuideView } from './lib/guide';
+import { coStatusOf } from './lib/coSync';
 import { SafetyIndicator } from './components/SafetyIndicator';
 import { GoogleAccountDialog } from './components/GoogleAccountDialog';
 import { DriveVersionsDialog } from './components/DriveVersionsDialog';
-import { cloudDrive, googleSession } from './lib/googleSession';
+import { GOOGLE_DICT } from './lib/i18nGoogle';
+import { googleSession, webCloud } from './lib/googleSession';
 import { closedOf, coWritingOf, joinFromSnapshot, rebaseOnto, reopen, type AuthorSnapshot } from './lib/coWriter';
 import { coWritersOf } from './lib/coAuthor';
 import { getAuthor, type CoLink } from './lib/coRoom';
 import { COWRITE_DICT } from './lib/i18nCowrite';
 import { collectReturns, loadLinks, markTaken, openedLink, rememberOpened, type OpenLink, type Returned } from './lib/mailbox';
 import { ReviewView } from './components/ReviewView';
-import { btnPrimary, btnSecondary } from './components/Modals';
+import { btnPrimary } from './components/Modals';
 import { loadMyName } from './lib/collaborators';
+import { useCloudSync } from './hooks/useCloudSync';
 import { DEVICE_SIGN, DeviceSignDialog } from './components/DeviceSignDialog';
 import { InboxDialog } from './components/InboxDialog';
 import { ProfileDialog } from './components/ProfileDialog';
@@ -526,94 +524,22 @@ export default function App() {
   }, []);
 
   // ── Coescritura ──
-  // Guía de uso: sola la primera vez; después, desde el menú
-  const [guideOpen, setGuideOpen] = useState(() => !guideSeen());
-  const closeGuide = useCallback(() => {
-    markGuideSeen();
-    setGuideOpen(false);
-  }, []);
-  // La nube de Drive: al abrir, tras guardar y cada 5 minutos, con sesión de Google y Carpeta madre
-  const [cloudBusy, setCloudBusy] = useState(false);
-  const [cloudError, setCloudError] = useState<unknown>(null);
-  const cloudProjects = useCallback(() => [...docsRef.current.map((d) => d.projectTitle), ...recents.map((e) => e.project.title || e.title)], [recents]);
-  // Offline: no se sincroniza solo, pero la sesión de Google sigue abierta
-  const [online, setOnline] = useState(isOnlineMode);
-  const onlineRef = useRef(online);
-  onlineRef.current = online;
-  const cloudProjectsRef = useRef(cloudProjects);
-  cloudProjectsRef.current = cloudProjects;
-  // Una pasada cada vez. La de «Sincronizar» y «Subir ahora» avisa de los errores; la automática, no
-  const cloudPass = useMemo(
-    () =>
-      oneAtATime(async () => {
-        const drive = cloudDrive();
-        if (!drive || !foldersBridge()) throw new DriveError('failed');
-        setCloudBusy(true);
-        try {
-          const got = await syncMotherFolder(cloudProjectsRef.current(), drive);
-          setCloudError(null);
-          // Solo si ha bajado algo: así «gs-refresh» no vuelve a lanzar la nube sin fin
-          if (got.download.length || got.merged.length) window.dispatchEvent(new Event('gs-refresh'));
-        } catch (e) {
-          setCloudError(e);
-          throw e;
-        } finally {
-          setCloudBusy(false);
-        }
-      }),
-    []
+  // Guía de uso: la parte de Inicio sale sola la primera vez; la del editor, al abrir el primer guion; después, desde el menú
+  const [guide, setGuide] = useState<GuidePart | null>(() => (guidePending() === 'home' ? 'home' : null));
+  const closeGuide = useCallback(
+    (done: boolean) => {
+      if (guide) markGuideSeen(guide, done);
+      setGuide(null);
+    },
+    [guide],
   );
-  const runCloudSync = useCallback(async () => {
-    if (!onlineRef.current || cloudPass.busy() || !cloudDrive() || !foldersBridge()) return;
-    await cloudPass.now().catch(() => undefined);
-  }, [cloudPass]);
+  const hasDoc = Boolean(activeDoc);
   useEffect(() => {
-    let timer = 0;
-    // Tras guardar llega «gs-refresh»: se espera un poco para juntar varios guardados seguidos
-    const soon = () => { window.clearTimeout(timer); timer = window.setTimeout(() => void runCloudSync(), 8000); };
-    const every = window.setInterval(() => void runCloudSync(), 5 * 60_000);
-    void runCloudSync();
-    window.addEventListener('gs-refresh', soon);
-    return () => { window.clearTimeout(timer); window.clearInterval(every); window.removeEventListener('gs-refresh', soon); };
-  }, [runCloudSync]);
-  const toggleOnline = useCallback((on: boolean) => {
-    setOnlineMode(on);
-    setOnline(on);
-    onlineRef.current = on;
-    if (!on) return;
-    // Online pide entrar con Google: si no hay sesión, se abre la cuenta para entrar
-    if (!googleSession().account()) {
-      if (googleSession().available) setModal({ type: 'google' });
-    } else void runCloudSync();
-  }, [runCloudSync]);
-  const [coStatus, setCoStatus] = useState<Record<string, CoStatus>>({});
-  const [coBusy, setCoBusy] = useState('');
-  const coSync = useCallback(async (doc: ProjectDocument) => {
-    if (coStatusOf(doc).kind === 'none' || doc.extra.cowrite_closed) return;
-    setCoBusy(doc.id);
-    const got = await syncProject(doc, loadMyName() || rt.someone);
-    const latest = docsRef.current.find((d) => d.id === doc.id);
-    // Si se escribió mientras tanto, del autor se toma solo lo recogido; del coguionista, en la próxima
-    if (latest === doc) updateDoc(doc.id, () => got.doc);
-    else if (latest && coWritersOf(doc).length) {
-      const { reviews, coPieces, cowriters, coSyncAt } = got.doc.extra;
-      updateDoc(doc.id, (d) => ({ ...d, extra: { ...d.extra, reviews, coPieces, cowriters, coSyncAt } }));
-    }
-    const drive = coFolderOf(got.doc) ? cloudDrive() : null;
-    // La copia de la carpeta de coescritura en Drive: si falla (sin conexión), se reintenta en la próxima
-    if (drive) void updateCoFolder(got.doc, drive).then((n) => n && updateDoc(doc.id, (d) => ({ ...d, extra: { ...d.extra, coDrive: n.extra.coDrive } })), () => undefined);
-    setCoStatus((prev) => ({ ...prev, [doc.id]: got.status }));
-    if (got.status.kind === 'closed') notify(COWRITE_DICT[uiLang].status.closed, { duration: 9000 });
-    setCoBusy('');
-  }, [updateDoc, notify, rt, uiLang]);
-  // Sola al abrir un proyecto con coescritura y cada vez que queda guardado
-  const coKey = activeDoc && coStatusOf(activeDoc).kind !== 'none' && !activeDoc.modified ? activeDoc.id : '';
-  const coSavedAt = activeDoc?.modified === false ? activeDoc.autosaveId + String(activeDoc.undoStack.length) : '';
-  useEffect(() => {
-    if (coKey && activeDoc) void coSync(activeDoc);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [coKey, coSavedAt]);
-
+    if (!hasDoc || guide || guidePending() !== 'editor') return;
+    // Cuando el editor ya está quieto, para que el foco caiga en su sitio
+    const t = window.setTimeout(() => setGuide('editor'), 700);
+    return () => window.clearTimeout(t);
+  }, [hasDoc, guide]);
   const launchEnvelope = useCallback(
     (opts: {
       origin: EnvelopeOrigin;
@@ -657,6 +583,14 @@ export default function App() {
   const inReview = Boolean(activeDoc && (others || reviewDoc === activeDoc.id));
   const inReviewRef = useRef(false);
   inReviewRef.current = inReview;
+  // La vista en la que se está, si tiene explicación: sale sola la primera vez que se entra
+  const mode = activeDoc?.viewMode;
+  const guideView: GuideView | null = !activeDoc ? null : inReview ? 'review' : mode === 'script' || !mode ? null : mode;
+  useEffect(() => {
+    if (!guideView || guide || modal.type !== 'none' || !viewPending(guideView)) return;
+    const t = window.setTimeout(() => setGuide(guideView), 700);
+    return () => window.clearTimeout(t);
+  }, [guideView, guide, modal.type]);
   const waiting = useMemo(() => (activeDoc && !others ? waitingOf(activeDoc, loadMyName() || activeDoc.metadata.guionista) : null), [activeDoc?.extra, others]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const noted = useMemo(() => {
@@ -1289,6 +1223,15 @@ export default function App() {
         }
       }
 
+      if (!savedDirectly && webCloud()) {
+        if (!doc.projectTitle.trim()) {
+          notify(GOOGLE_DICT[uiLang].needTitle, { duration: 9000 });
+          return false;
+        }
+        if (!(await saveProjectFileRef.current(doc))) return false;
+        savedDirectly = true;
+        window.dispatchEvent(new Event('gs-refresh'));
+      }
       if (!savedDirectly) {
         triggerDownload(jsonContent, targetName, 'application/json');
       }
@@ -1559,6 +1502,12 @@ export default function App() {
   // archivo hasta la respuesta; si no se contesta, vuelve a preguntar a los 10 minutos).
   const docsRef = useRef(docs);
   docsRef.current = docs;
+  const { online, toggleOnline, cloudProjects, syncNow, cloudState, coStatus, coBusy, coSync } = useCloudSync({
+    docsRef, recents, activeDoc, updateDoc, notify,
+    someone: rt.someone, closedText: COWRITE_DICT[uiLang].status.closed,
+    askGoogle: () => setModal({ type: 'google' }),
+    onArrived: (entries) => entries.forEach((e) => setRecents(upsertRecentProject(e))),
+  });
 
   // Mientras el teclado compone una letra (acentos, sugerencias) no se cambia el texto por debajo
   const composing = useRef(false);
@@ -1666,7 +1615,7 @@ export default function App() {
           await adoptMerge(doc.id, serializeProject(doc), result);
           return true;
         }
-        if (result.created) window.dispatchEvent(new Event('gs-refresh'));
+        if (result.created || (webCloud() && result.state === 'saved')) window.dispatchEvent(new Event('gs-refresh'));
         if (result.replaced) {
           notify(t.toasts.projectReplaced, {
             actionLabel: t.toasts.seeBackups,
@@ -1721,7 +1670,7 @@ export default function App() {
           (titleInputRef.current !== null && document.activeElement === titleInputRef.current));
       for (const doc of only ? [only] : docsRef.current) {
         // Quien no usa la Carpeta madre no se encuentra carpetas nuevas
-        const inFolder = Object.values(syncedRef.current[doc.id] ?? {}).some(Boolean);
+        const inFolder = (webCloud() && doc.projectTitle.trim() !== '') || Object.values(syncedRef.current[doc.id] ?? {}).some(Boolean);
         if (reviewingOf(doc)) continue;
         if (!waiting && (keepModified || !doc.modified) && (inFolder || isLinked(doc.projectId)))
           track(saveProjectFile(doc, closing));
@@ -2172,7 +2121,7 @@ export default function App() {
           break;
         case 'guide':
           setModal({ type: 'none' });
-          setGuideOpen(true);
+          setGuide(guideView ?? (activeDoc ? 'editor' : 'home'));
           break;
         case 'about':
           setModal({ type: 'about' });
@@ -2352,7 +2301,7 @@ export default function App() {
             google={googleSession().available}
             online={online}
             onToggle={toggleOnline}
-            status={cloudStatus(cloudBusy, cloudError)}
+            status={cloudState}
             account={Boolean(googleSession().account())}
             mother={!foldersBridge() ? 'none' : activeDoc.modified ? 'unsaved' : 'saved'}
             onManage={() => setModal({ type: 'google' })}
@@ -2411,8 +2360,8 @@ export default function App() {
       <TabStrip
         docs={docs}
         activeTabId={activeTabId}
-        onSelectHome={() => setActiveTabId('home')}
-        onSelectDoc={setActiveTabId}
+        onSelectHome={() => crossfade(() => setActiveTabId('home'))}
+        onSelectDoc={(id) => crossfade(() => setActiveTabId(id))}
         onCloseDoc={handleCloseDoc}
       />
 
@@ -2450,7 +2399,7 @@ export default function App() {
         data-veiled={workspaceVeiled || undefined}
       >
         {!activeDoc ? (
-          <div key="view-home" className="gs-view-swap flex-1 min-w-0 flex overflow-hidden">
+          <div key="view-home" ref={markVtBorn} className="gs-view-swap flex-1 min-w-0 flex overflow-hidden">
             <HomeView
               recents={recents}
               selectedRecentId={selectedRecentId}
@@ -2475,7 +2424,7 @@ export default function App() {
             />
           </div>
         ) : inReview ? (
-          <div key={`view-review-${activeDoc.id}`} className="gs-view-swap flex-1 min-w-0 flex overflow-hidden">
+          <div key={`view-review-${activeDoc.id}`} ref={markVtBorn} className="gs-view-swap flex-1 min-w-0 flex overflow-hidden">
             <ReviewView
               doc={activeDoc}
               me={others?.me || loadMyName() || activeDoc.metadata.guionista}
@@ -2498,7 +2447,7 @@ export default function App() {
         ) : activeDoc.viewMode === 'script' ? (
           <div
             key={`view-script-${activeDoc.id}`}
-            className="gs-view-swap flex-1 min-w-0 flex overflow-hidden"
+            ref={markVtBorn} className="gs-view-swap flex-1 min-w-0 flex overflow-hidden"
           >
             <div
               className="gs-sidebar-shell h-full min-h-0"
@@ -2602,7 +2551,7 @@ export default function App() {
             />
           </div>
         ) : activeDoc.viewMode === 'board' ? (
-          <div key={`view-board-${activeDoc.id}`} className="gs-view-swap flex-1 min-w-0 flex overflow-hidden">
+          <div key={`view-board-${activeDoc.id}`} ref={markVtBorn} className="gs-view-swap flex-1 min-w-0 flex overflow-hidden">
             <BoardWorkspace
               doc={activeDoc}
               onUpdate={(change) => updateDoc(activeDoc.id, change)}
@@ -2621,7 +2570,7 @@ export default function App() {
         ) : activeDoc.viewMode === 'refs' ? (
           <div
             key={`view-refs-${activeDoc.id}`}
-            className="gs-view-swap flex-1 min-w-0 flex overflow-hidden"
+            ref={markVtBorn} className="gs-view-swap flex-1 min-w-0 flex overflow-hidden"
           >
             <ReferencesWorkspace
               projectTitle={folderTitle}
@@ -2640,7 +2589,7 @@ export default function App() {
         ) : (
           <div
             key={`view-story-${activeDoc.id}`}
-            className="gs-view-swap flex-1 min-w-0 flex overflow-hidden"
+            ref={markVtBorn} className="gs-view-swap flex-1 min-w-0 flex overflow-hidden"
           >
             <StoryWorkspace
               projectTitle={folderTitle}
@@ -2775,7 +2724,7 @@ export default function App() {
               const keys = Object.keys(nextCats);
               return {
                 ...d,
-                highlights: { categories: nextCats, ranges: nextRanges },
+                highlights: { ...d.highlights, categories: nextCats, ranges: nextRanges },
                 activeHighlight: d.activeHighlight in nextCats ? d.activeHighlight : keys[0],
                 highlightFilter:
                   d.highlightFilter && d.highlightFilter in nextCats ? d.highlightFilter : null,
@@ -2963,7 +2912,7 @@ export default function App() {
       })()}
       {modal.type === 'update' && <UpdateModal onClose={() => setModal({ type: 'none' })} />}
       {modal.type === 'google' && (
-        <GoogleAccountDialog status={cloudStatus(cloudBusy, cloudError)} projects={cloudProjects()} onSync={cloudPass.now} onClose={() => setModal({ type: 'none' })} />
+        <GoogleAccountDialog status={cloudState} projects={cloudProjects()} onSync={syncNow} onClose={() => setModal({ type: 'none' })} />
       )}
       {modal.type === 'drive-versions' && activeDoc && (
         <DriveVersionsDialog
@@ -3051,6 +3000,7 @@ export default function App() {
         <ProfileDialog
           first={modal.first}
           onDevice={() => setModal({ type: 'device-sign' })}
+          onGoogle={() => setModal({ type: 'google' })}
           onClose={() => {
             if (modal.first && !myself()) askLater();
             setModal({ type: 'none' });
@@ -3076,7 +3026,8 @@ export default function App() {
           onClose={() => setModal({ type: 'none' })}
         />
       )}
-      {guideOpen && <Guide onClose={closeGuide} />}
+      {/* Espera a que se cierre la ventana que haya delante (la primera vez, el perfil) */}
+      {guide && modal.type === 'none' && <Guide key={guide} part={guide} onClose={closeGuide} />}
       {modal.type === 'cowriters' && activeDoc && (
         <CoWritersPanel doc={activeDoc} me={loadMyName() || rt.someone} onChange={(next) => updateDoc(next.id, () => next)} onClose={() => setModal({ type: 'none' })} />
       )}

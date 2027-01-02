@@ -10,5 +10,7 @@ export const setGoogleNative = (n: GoogleNative | null): void => {
   session = null;
 };
 export const googleSession = (): GoogleAuth => (session ??= googleAuth(native));
+/** En el navegador (web/usar.html) y con cuenta: no hay disco, así que todo proyecto con título va a la Carpeta madre, y de ahí a Drive */
+export const webCloud = (): boolean => Boolean((window as { gsGoogle?: GoogleNative }).gsGoogle && googleSession().account());
 /** Drive con la cuenta de la sesión; null si no hay cuenta */
 export const cloudDrive = (): Drive | null => (googleSession().account() ? drive((fresh) => googleSession().token(fresh)) : null);

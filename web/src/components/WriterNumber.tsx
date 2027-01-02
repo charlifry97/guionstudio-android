@@ -26,6 +26,7 @@ export function WriterNumber({ name = false }: { /** Con el nombre artístico en
       className="inline-flex flex-wrap items-center gap-x-2 max-w-full rounded-md text-left text-sm cursor-pointer hover:underline focus-visible:outline-2"
       onClick={() => void navigator.clipboard.writeText(number).then(() => setCopied(true), () => undefined)}
     >
+      {name && own.data.google?.picture && <img src={own.data.google.picture} alt="" referrerPolicy="no-referrer" className="w-6 h-6 rounded-full" onError={(e) => { e.currentTarget.hidden = true; }} />}
       <span className={name ? 'font-semibold break-words min-w-0' : 'text-[var(--gs-muted)]'}>{name ? penName(own.data) : `${p.number}:`}</span>
       <span className="inline-flex items-center gap-1.5">
         <span className="font-mono font-semibold">{number}</span>

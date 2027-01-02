@@ -1,7 +1,7 @@
 // Textos de la cuenta de Google y la nube en Drive, en los cuatro idiomas de la app.
 import type { UILanguage } from '../types/guion';
 
-type Problem = 'offline' | 'auth' | 'quota' | 'not-found' | 'bad-email' | 'failed';
+type Problem = 'offline' | 'auth' | 'cancelled' | 'quota' | 'not-found' | 'bad-email' | 'failed';
 export interface GoogleText {
   account: string;
   intro: string;
@@ -31,6 +31,11 @@ export interface GoogleText {
   motherNone: string;
   lan: string;
   lanManual: string;
+  /** Sin Google en este sistema (el navegador): el interruptor se ve, pero explica dónde funciona */
+  /** En el navegador, guardar sin título */
+  needTitle: string;
+  onlyApp: string;
+  onlyAppShort: string;
   manage: string;
   cutDrive: string;
   send: string;
@@ -50,6 +55,8 @@ export const GOOGLE_DICT: Record<UILanguage, GoogleText> = {
     optional: 'Es opcional: sin cuenta, GuionStudio funciona igual.',
     signIn: 'Entrar con Google',
     signingIn: 'Termina en el navegador que se ha abierto…',
+    needTitle: 'Ponle título al proyecto (F2) y se guardará en tu Google Drive.',
+    onlyApp: 'Entrar con Google funciona en la app instalada: escritorio y móvil.', onlyAppShort: 'Solo en la app instalada',
     safety: 'Seguridad del proyecto', online: 'Online', offline: 'Offline', onlineHint: 'Se sincroniza solo con tu Drive.', offlineHint: 'Sincronización automática parada. Tu sesión de Google sigue abierta.', drive: 'Drive', driveOff: 'En pausa (Offline)', driveNoAccount: 'Sin entrar con Google', mother: 'Carpeta madre', motherSaved: 'Guardado', motherUnsaved: 'Cambios sin guardar', motherNone: 'No conectada', lan: 'LAN', lanManual: 'A mano: menú ☰ → Sincronización LAN', manage: 'Cuenta de Google…', cutDrive: 'Aviso: seguirá viendo la carpeta «Coescritura» de tu Drive hasta que le quites el acceso desde Drive.',
     status: { ok: 'Nube: al día', syncing: 'Nube: subiendo…', offline: 'Nube: sin conexión; se sube al volver', quota: 'Tu Drive está lleno', expired: 'Sesión caducada: vuelve a entrar' },
     media: 'Subir también los medios de Referencias (vídeos, imágenes, audio)',
@@ -62,6 +69,7 @@ export const GOOGLE_DICT: Record<UILanguage, GoogleText> = {
     problems: {
       offline: 'Sin conexión. Se intentará de nuevo al volver.',
       auth: 'La sesión de Google ha caducado. Vuelve a entrar.',
+      cancelled: 'No se ha completado la entrada con Google. Puedes probar otra vez.',
       quota: 'Tu Drive está lleno. Todo sigue guardado en este dispositivo.',
       'not-found': 'Ese archivo ya no está en tu Drive.',
       'bad-email': 'Revisa el correo: no parece válido.',
@@ -82,6 +90,8 @@ export const GOOGLE_DICT: Record<UILanguage, GoogleText> = {
     optional: 'It is optional: without an account, GuionStudio works the same.',
     signIn: 'Sign in with Google',
     signingIn: 'Finish in the browser that just opened…',
+    needTitle: 'Give the project a title (F2) and it will be saved to your Google Drive.',
+    onlyApp: 'Signing in with Google works in the installed app: desktop and mobile.', onlyAppShort: 'Only in the installed app',
     safety: 'Project safety', online: 'Online', offline: 'Offline', onlineHint: 'Syncs with your Drive by itself.', offlineHint: 'Automatic sync paused. Your Google session stays open.', drive: 'Drive', driveOff: 'Paused (Offline)', driveNoAccount: 'Not signed in with Google', mother: 'Mother folder', motherSaved: 'Saved', motherUnsaved: 'Unsaved changes', motherNone: 'Not connected', lan: 'LAN', lanManual: 'By hand: menu ☰ → LAN sync', manage: 'Google account…', cutDrive: 'Note: they can still see the «Coescritura» folder in your Drive until you remove their access in Drive.',
     status: { ok: 'Cloud: up to date', syncing: 'Cloud: uploading…', offline: 'Cloud: offline; it uploads when you are back', quota: 'Your Drive is full', expired: 'Session expired: sign in again' },
     media: 'Also upload References media (video, images, audio)',
@@ -94,6 +104,7 @@ export const GOOGLE_DICT: Record<UILanguage, GoogleText> = {
     problems: {
       offline: 'Offline. It will try again when you are back.',
       auth: 'Your Google session expired. Sign in again.',
+      cancelled: 'Google sign-in was not completed. You can try again.',
       quota: 'Your Drive is full. Everything is still saved on this device.',
       'not-found': 'That file is no longer in your Drive.',
       'bad-email': 'Check the email address: it does not look valid.',
@@ -114,6 +125,8 @@ export const GOOGLE_DICT: Record<UILanguage, GoogleText> = {
     optional: 'C’est facultatif : sans compte, GuionStudio fonctionne pareil.',
     signIn: 'Se connecter avec Google',
     signingIn: 'Terminez dans le navigateur qui vient de s’ouvrir…',
+    needTitle: 'Donnez un titre au projet (F2) et il sera enregistré dans votre Google Drive.',
+    onlyApp: 'La connexion avec Google fonctionne dans l’application installée : ordinateur et mobile.', onlyAppShort: 'Seulement dans l’application installée',
     safety: 'Sécurité du projet', online: 'En ligne', offline: 'Hors ligne', onlineHint: 'Se synchronise tout seul avec votre Drive.', offlineHint: 'Synchronisation automatique en pause. Votre session Google reste ouverte.', drive: 'Drive', driveOff: 'En pause (hors ligne)', driveNoAccount: 'Non connecté à Google', mother: 'Dossier mère', motherSaved: 'Enregistré', motherUnsaved: 'Modifications non enregistrées', motherNone: 'Non connecté', lan: 'LAN', lanManual: 'À la main : menu ☰ → Synchronisation LAN', manage: 'Compte Google…', cutDrive: "Attention : cette personne voit encore le dossier « Coescritura » de votre Drive tant que vous ne lui retirez pas l'accès dans Drive.",
     status: { ok: 'Nuage : à jour', syncing: 'Nuage : envoi…', offline: 'Nuage : hors ligne ; envoi au retour', quota: 'Votre Drive est plein', expired: 'Session expirée : reconnectez-vous' },
     media: 'Envoyer aussi les médias des Références (vidéos, images, audio)',
@@ -126,6 +139,7 @@ export const GOOGLE_DICT: Record<UILanguage, GoogleText> = {
     problems: {
       offline: 'Hors ligne. Nouvel essai au retour.',
       auth: 'Votre session Google a expiré. Reconnectez-vous.',
+      cancelled: 'La connexion à Google n’est pas terminée. Vous pouvez réessayer.',
       quota: 'Votre Drive est plein. Tout reste enregistré sur cet appareil.',
       'not-found': 'Ce fichier n’est plus dans votre Drive.',
       'bad-email': 'Vérifiez l’adresse : elle ne semble pas valide.',
@@ -146,28 +160,31 @@ export const GOOGLE_DICT: Record<UILanguage, GoogleText> = {
     optional: 'É opcional: sem conta, o GuionStudio funciona igual.',
     signIn: 'Entrar com o Google',
     signingIn: 'Termine no navegador que se abriu…',
-    safety: 'Segurança do projeto', online: 'Online', offline: 'Offline', onlineHint: 'Sincroniza sozinho com o seu Drive.', offlineHint: 'Sincronização automática em pausa. A sessão do Google continua aberta.', drive: 'Drive', driveOff: 'Em pausa (Offline)', driveNoAccount: 'Sem entrar com o Google', mother: 'Pasta-mãe', motherSaved: 'Guardado', motherUnsaved: 'Alterações por guardar', motherNone: 'Não ligada', lan: 'LAN', lanManual: 'À mão: menu ☰ → Sincronização LAN', manage: 'Conta Google…', cutDrive: 'Aviso: continuará a ver a pasta «Coescritura» do seu Drive até lhe retirar o acesso no Drive.',
-    status: { ok: 'Nuvem: em dia', syncing: 'Nuvem: a enviar…', offline: 'Nuvem: sem ligação; envia ao voltar', quota: 'O seu Drive está cheio', expired: 'Sessão expirada: entre de novo' },
-    media: 'Enviar também os ficheiros das Referências (vídeos, imagens, áudio)',
+    needTitle: 'Dê um título ao projeto (F2) e ele será salvo no seu Google Drive.',
+    onlyApp: 'Entrar com o Google funciona no app instalado: computador e celular.', onlyAppShort: 'Só no app instalado',
+    safety: 'Segurança do projeto', online: 'Online', offline: 'Offline', onlineHint: 'Sincroniza sozinho com o seu Drive.', offlineHint: 'Sincronização automática em pausa. A sessão do Google continua aberta.', drive: 'Drive', driveOff: 'Em pausa (Offline)', driveNoAccount: 'Sem entrar com o Google', mother: 'Pasta-mãe', motherSaved: 'Salvo', motherUnsaved: 'Alterações não salvas', motherNone: 'Não conectada', lan: 'LAN', lanManual: 'À mão: menu ☰ → Sincronização LAN', manage: 'Conta Google…', cutDrive: 'Aviso: continuará vendo a pasta «Coescritura» do seu Drive até você retirar o acesso no Drive.',
+    status: { ok: 'Nuvem: em dia', syncing: 'Nuvem: enviando…', offline: 'Nuvem: sem conexão; envia ao voltar', quota: 'O seu Drive está cheio', expired: 'Sessão expirada: entre de novo' },
+    media: 'Enviar também os arquivos das Referências (vídeos, imagens, áudio)',
     syncNow: 'Sincronizar agora',
-    signOut: 'Terminar sessão neste dispositivo',
+    signOut: 'Encerrar sessão neste dispositivo',
     pending: 'Há alterações que ainda não estão no seu Drive.',
     uploadNow: 'Enviar agora',
     leaveAnyway: 'Sair mesmo assim',
-    revoke: 'Se perder um dispositivo, retire-lhe o acesso na sua conta Google: myaccount.google.com → Segurança → Apps de terceiros → GuionStudio.',
+    revoke: 'Se perder um dispositivo, retire o acesso dele na sua conta Google: myaccount.google.com → Segurança → Apps de terceiros → GuionStudio.',
     problems: {
-      offline: 'Sem ligação. Tenta-se de novo ao voltar.',
+      offline: 'Sem conexão. Uma nova tentativa será feita ao voltar.',
       auth: 'A sessão Google expirou. Entre de novo.',
-      quota: 'O seu Drive está cheio. Tudo continua guardado neste dispositivo.',
-      'not-found': 'Esse ficheiro já não está no seu Drive.',
+      cancelled: 'A entrada com o Google não foi concluída. Você pode tentar de novo.',
+      quota: 'O seu Drive está cheio. Tudo continua salvo neste dispositivo.',
+      'not-found': 'Esse arquivo já não está no seu Drive.',
       'bad-email': 'Verifique o e-mail: não parece válido.',
       failed: 'O Google não respondeu bem. Tente outra vez.',
     },
     send: 'Enviar pelo Drive',
     email: 'E-mail de quem recebe',
-    sent: (who) => `Pronto. ${who} tem-no no Drive («Partilhados comigo») e recebe um e-mail com a ligação.`,
+    sent: (who) => `Pronto. ${who} já tem o roteiro no Drive («Compartilhados comigo») e recebe um e-mail com o link.`,
     versions: 'Recuperar versão anterior',
-    versionsIntro: 'Versões guardadas no seu Drive. Abre como um projeto à parte: o atual não é alterado.',
+    versionsIntro: 'Versões salvas no seu Drive. Abre-se como um projeto à parte: o atual não é alterado.',
     noVersions: 'Este projeto ainda não tem versões no seu Drive.',
     open: 'Abrir',
     versionOf: (title, date) => `${title} (versão de ${date})`,

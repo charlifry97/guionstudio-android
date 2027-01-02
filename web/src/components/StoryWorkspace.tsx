@@ -15,6 +15,7 @@ import { SpellcheckPopover } from './SpellcheckPopover';
 import { SpellHoverMenu } from './SpellHoverMenu';
 import { useSpellHover } from '../hooks/useSpellHover';
 import { useI18n } from '../contexts/I18nContext';
+import { markVtBorn } from '../lib/motion';
 import { A4 } from '../lib/editLayout';
 import type {
   PaperPreset,
@@ -318,7 +319,7 @@ export function StoryWorkspace({
   return (
     <div className="flex-1 min-w-0 flex h-full min-h-0">
       <div className="gs-sidebar-shell h-full min-h-0" data-open={sidebarVisible ? 'true' : 'false'}>
-        <aside className="gs-glass-sidebar relative border-r w-[var(--gs-structure-w,272px)] shrink-0 flex flex-col h-full min-h-0 select-none">
+        <aside data-guide="story" className="gs-glass-sidebar relative border-r w-[var(--gs-structure-w,272px)] shrink-0 flex flex-col h-full min-h-0 select-none">
           <StructureResizer />
           <div className="px-4 py-3.5 border-b border-[var(--gs-border)]">
             <h2 className="text-sm font-semibold text-[var(--gs-text)]">
@@ -417,6 +418,7 @@ export function StoryWorkspace({
         >
           <div
             key={activeSection}
+            ref={markVtBorn}
             data-gs-paper-target="true"
             className="gs-morph-story gs-paper-surface gs-sheet-swap w-full min-h-[580px] h-fit flex flex-col relative rounded-sm px-[max(1.25rem,7%)] py-10 mb-8"
             style={{

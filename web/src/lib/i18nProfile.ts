@@ -92,6 +92,20 @@ const es = {
   anonymousHint: 'Quita tu nombre, la productora, el número y la firma.',
   namesLeft: (x: string) => `Ojo: «${x}» sigue escrito en el propio texto.`,
   contact: 'Añadir mi contacto a la portada',
+  welcome: {
+    ask: '¿Entras con Google?',
+    why: 'Así tus guiones guardados en la nube aparecen aquí. Si es tu primera vez, entrar con Google también te registra.',
+    later: 'Ahora no',
+    signIn: 'Entrar con Google',
+  },
+  google: {
+    title: 'Cuenta de Google',
+    link: (email: string) => `Enlazar con ${email}`,
+    linked: (email: string) => `Enlazado con ${email}`,
+    unlink: 'Desenlazar',
+    signIn: 'Entrar con Google para enlazarlo…',
+    hint: 'Solo para reconocerte: tu nombre, tu correo y tu foto. La firma y el número no pasan por Google: entre tus dispositivos van solo por la red local.',
+  },
   device: {
     title: 'Tu firma en otro dispositivo',
     menu: 'Usar mi firma en otro dispositivo…',
@@ -171,6 +185,20 @@ const en: ProfileText = {
   changed: 'This file was changed after being signed, outside GuionStudio or with an earlier version.',
   tampered: 'This pack was changed after being signed. Do not trust who it says it is from.',
   anonymous: 'No author, for contests', anonymousHint: 'Removes your name, the production company, the number and the signature.', namesLeft: (x) => `Note: “${x}” is still written in the text itself.`, contact: 'Add my contact details to the cover',
+  welcome: {
+    ask: 'Sign in with Google?',
+    why: 'Your scripts saved in the cloud will show up here. If it is your first time, signing in with Google also registers you.',
+    later: 'Not now',
+    signIn: 'Sign in with Google',
+  },
+  google: {
+    title: 'Google account',
+    link: (email: string) => `Link to ${email}`,
+    linked: (email: string) => `Linked to ${email}`,
+    unlink: 'Unlink',
+    signIn: 'Sign in with Google to link it…',
+    hint: 'Only to recognise you: your name, email and photo. Your signature and number never go through Google: between your devices they travel only over the local network.',
+  },
   device: {
     title: 'Your signature on another device', menu: 'Use my signature on another device…', lanHint: 'The same writer number on all your devices. Only over the local network, encrypted.',
     intro: 'To use the same number on your computer, phone or tablet. It travels encrypted over your local network, without the internet.',
@@ -235,6 +263,20 @@ const fr: ProfileText = {
   changed: 'Ce fichier a été modifié après sa signature, hors de GuionStudio ou avec une version antérieure.',
   tampered: 'Ce paquet a été modifié après sa signature. Ne vous fiez pas à l’expéditeur indiqué.',
   anonymous: 'Sans auteur, pour les concours', anonymousHint: 'Retire votre nom, la production, le numéro et la signature.', namesLeft: (x) => `Attention : « ${x} » est encore écrit dans le texte lui-même.`, contact: 'Ajouter mes coordonnées à la couverture',
+  welcome: {
+    ask: 'Se connecter avec Google ?',
+    why: 'Vos scénarios enregistrés dans le cloud apparaîtront ici. Si c’est la première fois, la connexion avec Google vous inscrit aussi.',
+    later: 'Plus tard',
+    signIn: 'Se connecter avec Google',
+  },
+  google: {
+    title: 'Compte Google',
+    link: (email: string) => `Associer à ${email}`,
+    linked: (email: string) => `Associé à ${email}`,
+    unlink: 'Dissocier',
+    signIn: 'Se connecter avec Google pour l’associer…',
+    hint: 'Seulement pour vous reconnaître : votre nom, votre e-mail et votre photo. Votre signature et votre numéro ne passent jamais par Google : entre vos appareils, ils voyagent uniquement par le réseau local.',
+  },
   device: {
     title: 'Votre signature sur un autre appareil', menu: 'Utiliser ma signature sur un autre appareil…', lanHint: 'Le même numéro sur tous vos appareils. Uniquement par le réseau local, chiffré.',
     intro: 'Pour utiliser le même numéro sur votre ordinateur, téléphone ou tablette. Elle passe chiffrée par votre réseau local, sans internet.',
@@ -299,6 +341,20 @@ const pt: ProfileText = {
   changed: 'Este arquivo foi mudado depois de assinado, fora do GuionStudio ou com uma versão anterior.',
   tampered: 'Este pacote foi mudado depois de assinado. Não confie em quem ele diz que o envia.',
   anonymous: 'Sem autor, para concursos', anonymousHint: 'Tira seu nome, a produtora, o número e a assinatura.', namesLeft: (x) => `Atenção: «${x}» continua escrito no próprio texto.`, contact: 'Pôr meu contato na capa',
+  welcome: {
+    ask: 'Entrar com o Google?',
+    why: 'Assim seus roteiros salvos na nuvem aparecem aqui. Se for a primeira vez, entrar com o Google também faz o seu cadastro.',
+    later: 'Agora não',
+    signIn: 'Entrar com o Google',
+  },
+  google: {
+    title: 'Conta do Google',
+    link: (email: string) => `Vincular a ${email}`,
+    linked: (email: string) => `Vinculado a ${email}`,
+    unlink: 'Desvincular',
+    signIn: 'Entrar com o Google para vincular…',
+    hint: 'Só para reconhecer você: seu nome, e-mail e foto. Sua assinatura e seu número nunca passam pelo Google: entre seus aparelhos vão só pela rede local.',
+  },
   device: {
     title: 'Sua assinatura em outro aparelho', menu: 'Usar minha assinatura em outro aparelho…', lanHint: 'O mesmo número em todos os seus aparelhos. Só pela rede local, cifrada.',
     intro: 'Para usar o mesmo número no computador, no celular ou no tablet. Passa cifrada pela sua rede local, sem internet.',

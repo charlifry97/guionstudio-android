@@ -21,6 +21,8 @@ export interface ProfileData {
   share: boolean;
   /** Recibir por internet con el número */
   online: boolean;
+  /** Cuenta de Google enlazada, solo para reconocerte. La firma y el número nunca pasan por Google */
+  google?: { email: string; picture: string };
 }
 export interface Own {
   me: Me;
@@ -64,7 +66,10 @@ const text = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(
 function cleanData(v: unknown): ProfileData {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
   const rest = Object.fromEntries((['artistic', ...CONTACT] as const).map((k) => [k, text(o[k])] as const).filter(([, x]) => x));
-  return { name: text(o.name, 80), ...rest, share: o.share === true, online: o.online !== false };
+  const g = (o.google && typeof o.google === 'object' ? o.google : {}) as Record<string, unknown>;
+  const picture = text(g.picture, 1000);
+  const google = text(g.email) ? { google: { email: text(g.email), picture: picture.startsWith('https://') ? picture : '' } } : {};
+  return { name: text(o.name, 80), ...rest, share: o.share === true, online: o.online !== false, ...google };
 }
 /** El nombre que ven los demás */
 export const penName = (d: ProfileData): string => d.artistic?.slice(0, 80) || d.name;

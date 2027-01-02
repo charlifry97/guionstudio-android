@@ -232,24 +232,14 @@ html.gs-phone main .gs-glass-toolbar.border-t > * {
 html.gs-phone main .gs-glass-toolbar.border-t .tabular-nums.whitespace-nowrap {
   white-space: nowrap;
 }
-/* Categoría de resaltado: un cuadrado con su color; al tocarlo sale la lista */
-html.gs-phone main .gs-cat-picker {
-  position: relative;
+/* Categoría de resaltado: en el móvil, solo el cuadrado con su color; al tocarlo sale la lista y «Gestionar…» */
+html.gs-phone main .gs-cat-picker > button {
+  width: 2.5rem;
+  justify-content: center;
 }
-html.gs-phone main .gs-cat-picker > span {
-  position: absolute;
-  left: 50%;
-  top: 50%;
+html.gs-phone main .gs-cat-picker > button > span:first-child {
   width: 1.15rem;
   height: 1.15rem;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-  z-index: 1;
-}
-html.gs-phone main .gs-cat-picker > select {
-  width: 2.5rem;
-  padding: 0;
-  color: transparent;
 }
 /* Sus menús (Ver, Ortografía…) salen por encima de la barra, sin quedar recortados */
 html.gs-phone main .gs-glass-toolbar.border-t .gs-glass-popover {
@@ -552,6 +542,8 @@ html.gs-phone .gs-board [data-seq] {
   html:is(.gs-phone, .gs-tablet) header .gs-views {
     order: -1;
     flex: 1 0 100%;
+    /* En el móvil las vistas llenan la barra: cinco partes, como antes */
+    display: grid;
     grid-template-columns: repeat(5, auto);
   }
   /* El fondo que se desliza supone cinco partes iguales: aquí lo lleva la propia vista */

@@ -112,8 +112,7 @@ html.gs-glass.dark .gs-glass-bar,
 html.gs-glass.dark .gs-glass-sidebar,
 html.gs-glass.dark .gs-glass-toolbar { border-color: rgba(255, 255, 255, 0.1) !important; }
 html.gs-glass .gs-glass-popover,
-html.gs-glass .gs-modal-panel,
-html.gs-glass .gs-guide-bubble {
+html.gs-glass .gs-modal-panel {
   background: var(--gs-glass-tint), color-mix(in srgb, var(--gs-popover-bg) 68%, transparent) !important;
   backdrop-filter: blur(26px) saturate(1.7);
   -webkit-backdrop-filter: blur(26px) saturate(1.7);
@@ -218,32 +217,44 @@ header.gs-topbar { view-transition-name: gs-topbar; }
 ::view-transition-old(gs-side-tabs):not(:only-child) { display: none; }
 ::view-transition-new(gs-topbar):not(:only-child),
 ::view-transition-new(gs-side-tabs):not(:only-child) { animation: none; }
-/* Durante la transición no se suman las entradas de siempre */
-html.gs-vt .gs-view-swap,
-html.gs-vt .gs-sheet-swap { animation: none !important; }
+/* Lo que nace durante el fundido no hace además su entrada de siempre (ver markVtBorn). No se apaga por clase
+   durante el fundido: al quitarla, la entrada volvía a empezar y la vista parpadeaba y saltaba */
+.gs-view-swap[data-vt-born],
+.gs-sheet-swap[data-vt-born] { animation: none !important; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) { animation: none !important; }
 }
 
-/* ── Personajes de la guía ── */
-.gs-guide-char { overflow: visible; animation: gs-guide-float 3.2s ease-in-out infinite; }
-.gs-guide-square { animation-delay: -1s; }
-.gs-guide-triangle { animation-delay: -2s; }
-.gs-guide-eye { transform-box: fill-box; transform-origin: center; animation: gs-guide-blink 4.6s infinite; }
-.gs-guide-mouth { transform-box: fill-box; transform-origin: center; }
-.gs-guide-talking .gs-guide-mouth { animation: gs-guide-talk 220ms ease-in-out infinite alternate; }
-.gs-guide-shine { opacity: 0.35; }
-html.gs-skin-cartel .gs-guide-shine { opacity: 0; }
-html.gs-glass .gs-guide-shine { opacity: 1; mix-blend-mode: screen; }
-.gs-guide-spot { transition: top 320ms var(--gs-ease-out), left 320ms var(--gs-ease-out), width 320ms var(--gs-ease-out), height 320ms var(--gs-ease-out); }
-@keyframes gs-guide-float { 50% { transform: translateY(-5px) rotate(-2deg); } }
-@keyframes gs-guide-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
-@keyframes gs-guide-talk { from { transform: scaleY(0.35); } to { transform: scaleY(1.1); } }
-@media (prefers-reduced-motion: reduce) {
-  .gs-guide-char, .gs-guide-eye, .gs-guide-talking .gs-guide-mouth, .gs-guide-spot { animation: none !important; transition: none !important; }
-}
+/* ── Personajes de la guía ── Iguales en todos los estilos: gominolas que recogen la luz de la pantalla (src/lib/guideStage.ts) */
+.gs-guide-spot { box-shadow: 0 0 0 9999px rgba(12, 14, 20, 0.62); transition: top 320ms var(--gs-ease-out), left 320ms var(--gs-ease-out), width 320ms var(--gs-ease-out), height 320ms var(--gs-ease-out); }
+.gs-guide-actor { position: absolute; left: 0; top: 0; width: 88px; height: 88px; visibility: hidden; pointer-events: none; transform-origin: 50% 100%; will-change: transform; }
+.gs-guide-edge, .gs-guide-mass, .gs-guide-mass > svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; }
+.gs-guide-mass { transform-origin: 50% 92%; }
+.gs-guide-body { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 50% 96%; }
+.gs-guide-body-circle { transform-origin: 50% 50%; }
+.gs-guide-card { position: absolute; width: min(372px, calc(100vw - 24px)); padding: 18px 22px 16px; isolation: isolate; color: #fff; }
+.gs-guide-card > canvas { position: absolute; z-index: -1; left: -72px; top: -72px; max-width: none; pointer-events: none; }
+.gs-guide-words { font-size: 1rem; line-height: 1.45; min-height: 2.9em; text-wrap: pretty; }
+.gs-guide-words span { opacity: 0; }
+.gs-guide-words span.on, .gs-guide-card.whole .gs-guide-words span { opacity: 1; transition: opacity 90ms; }
+.gs-guide-foot { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; font-size: 0.8rem; }
+.gs-guide-icon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 999px; color: #fff; cursor: pointer; }
+.gs-guide-icon:hover { background: rgba(255, 255, 255, 0.14); }
+.gs-guide-btn { height: 36px; padding: 0 16px; border-radius: 999px; background: rgba(255, 255, 255, 0.16); color: #fff; font-size: 0.8rem; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color 140ms, transform 140ms; }
+.gs-guide-btn:hover { background: rgba(255, 255, 255, 0.28); }
+.gs-guide-btn:active { transform: scale(0.97); }
+.gs-guide-go { background: #fff; color: #012a50; }
+.gs-guide-go:hover { background: #dbe9f7; }
+.gs-guide-skip { min-height: 36px; color: #fff; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.gs-guide-card :is(.gs-guide-btn, .gs-guide-icon, .gs-guide-skip):focus-visible { outline: 2px solid #f5d409; outline-offset: 2px; }
+.gs-guide-drop { position: absolute; left: 0; top: 0; border-radius: 50%; opacity: 0; will-change: transform; background: radial-gradient(circle at 32% 24%, rgb(255 255 255 / 0.98) 0 9%, rgb(255 255 255 / 0.35) 20%, rgb(255 255 255 / 0.12) 46%, rgb(255 255 255 / 0.06) 62%, rgb(255 255 255 / 0.5) 100%); box-shadow: 0 4px 10px rgb(0 0 0 / 0.3), inset 2px 2px 4px rgb(0 224 255 / 0.5), inset -2px 2px 4px rgb(255 70 190 / 0.45), inset -2px -3px 5px rgb(255 214 60 / 0.5), inset 0 0 3px rgb(255 255 255 / 0.6); }
+.gs-guide-puff { position: absolute; left: 50%; top: 0; margin-left: -6px; border-radius: 50%; background: radial-gradient(circle at 32% 26%, #fff 0 9%, transparent 24%), rgb(203 15 16 / 0.9); }
+.gs-guide-puff-square { border-radius: 28%; background: radial-gradient(circle at 30% 26%, #fff 0 9%, transparent 24%), rgb(1 92 171 / 0.9); }
+.gs-guide-puff-triangle { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); background: rgb(245 212 9 / 0.9); }
+html.gs-phone .gs-guide-actor { width: 72px; height: 72px; }
+@media (prefers-reduced-motion: reduce) { .gs-guide-spot, .gs-guide-words span { transition: none !important; } }
 
 /* ── Elegir plantilla ── */
 /* Cartel: tarjetas planas con borde de tinta; la elegida, amarilla; un color del cartel por tarjeta */

@@ -115,7 +115,7 @@ export function ReferencesWorkspace({
   return (
     <div className="flex-1 min-w-0 flex h-full min-h-0">
       <div className="gs-sidebar-shell h-full min-h-0" data-open={sidebarVisible ? 'true' : 'false'}>
-        <aside className="gs-glass-sidebar relative border-r w-[var(--gs-structure-w,272px)] shrink-0 flex flex-col h-full min-h-0 select-none">
+        <aside data-guide="refs" className="gs-glass-sidebar relative border-r w-[var(--gs-structure-w,272px)] shrink-0 flex flex-col h-full min-h-0 select-none">
           <StructureResizer />
           <div className="px-4 py-3 border-b border-[var(--gs-border)] flex items-center gap-2">
             <h2 className="flex-1 text-sm font-semibold text-[var(--gs-text)]">Medias</h2>

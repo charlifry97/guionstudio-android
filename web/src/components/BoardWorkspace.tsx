@@ -611,7 +611,7 @@ export function BoardWorkspace({
 
   return (
     <section className="gs-board flex-1 min-w-0 h-full flex flex-col" aria-label={b.title}>
-      <div className="gs-glass-toolbar shrink-0 px-3 py-1.5 flex flex-wrap items-center gap-2 border-b border-[var(--gs-border)]">
+      <div data-guide="board" className="gs-glass-toolbar shrink-0 px-3 py-1.5 flex flex-wrap items-center gap-2 border-b border-[var(--gs-border)]">
         <button type="button" className={iconBtn} disabled={!canUndo} onClick={() => go(true)} aria-label={t.common.undo} title={t.common.undo}>
           <Undo2 className="w-4 h-4" />
         </button>

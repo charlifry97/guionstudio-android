@@ -270,7 +270,7 @@ export function ReviewView({
 
   return (
     <div className="flex-1 min-w-0 flex flex-col" onKeyDown={keys}>
-      <div className="gs-glass-toolbar shrink-0 border-b border-[var(--gs-border)] px-3 py-1.5 flex flex-wrap items-center gap-1 text-[var(--gs-text)]">
+      <div data-guide="review" className="gs-glass-toolbar shrink-0 border-b border-[var(--gs-border)] px-3 py-1.5 flex flex-wrap items-center gap-1 text-[var(--gs-text)]">
         {onBack && (
           <button type="button" className={small} onClick={() => !busy() && onBack()}>
             <ArrowLeft className={icon} /> {r.leave}

@@ -57,6 +57,7 @@ import { A4, buildEditLayout, displayEditToText, sheetFor, type EditLayout } fro
 import { SpellHoverMenu } from './SpellHoverMenu';
 import { useSpellHover } from '../hooks/useSpellHover';
 import { useI18n } from '../contexts/I18nContext';
+import { markVtBorn } from '../lib/motion';
 import type {
   EditableElementType,
   HighlightRange,
@@ -80,13 +81,6 @@ const FORMAT_ICONS: Record<EditableElementType, LucideIcon> = {
   ACT: Drama,
   SEQ: Film,
 };
-export interface ScriptEditorHandle {
-  focus: () => void;
-  scrollToLine: (lineNum: number) => void;
-  selectRange: (start: number, end: number) => void;
-  getSelection: () => [number, number];
-}
-
 interface ScriptEditorProps {
   openFileName: string;
   onSaveVersion: () => void;
@@ -324,6 +318,9 @@ export function ScriptEditor({
 
   const [printPreview, setPrintPreview] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
+  // Categoría y gestión en un solo control (antes, una lista y un botón aparte)
+  const catMenuRef = useRef<HTMLDivElement>(null);
+  const [catOpen, setCatOpen] = useState(false);
   // Móvil: el recuento va en un botón (ábaco) que abre un menú
   const [countsOpen, setCountsOpen] = useState(false);
   const countsRef = useRef<HTMLDivElement>(null);
@@ -557,6 +554,18 @@ export function ScriptEditor({
       scheduleCaretReveal(ta);
     });
   };
+
+  useEffect(() => {
+    if (!catOpen) return;
+    const away = (e: MouseEvent) => !catMenuRef.current?.contains(e.target as Node) && setCatOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setCatOpen(false);
+    window.addEventListener('mousedown', away);
+    window.addEventListener('keydown', esc);
+    return () => {
+      window.removeEventListener('mousedown', away);
+      window.removeEventListener('keydown', esc);
+    };
+  }, [catOpen]);
 
   // Close filter popover on outside click
   useEffect(() => {
@@ -1313,6 +1322,7 @@ export function ScriptEditor({
         ) : highlightFilter ? (
           <div
             key={`filter-${highlightFilter}`}
+            ref={markVtBorn}
             className="gs-paper-surface gs-sheet-swap w-full mx-auto h-fit min-h-[640px] rounded-sm px-[max(1rem,min(8%,4rem))] py-12 mb-10"
             style={{
               maxWidth: `${(A4.width * zoom) / 100}px`,
@@ -1374,6 +1384,7 @@ export function ScriptEditor({
         ) : (
           <div
             key="editor-sheet"
+            ref={markVtBorn}
             className="gs-shared-target gs-sheet-swap font-script mx-auto h-fit min-h-[560px] shrink-0 relative"
             style={{ width: `${sheet.width}px`, fontSize: `${sheet.fontPx}px` }}
           >
@@ -1511,35 +1522,60 @@ export function ScriptEditor({
 
       {/* Bottom highlight bar */}
       <div className="gs-glass-toolbar border-t px-3 py-1.5 flex items-center flex-wrap gap-2 shrink-0">
-        <div className="gs-cat-picker flex items-center gap-1.5">
-          <span
-            className="w-3.5 h-3.5 rounded-sm border border-black/25 shrink-0"
-            style={{
-              backgroundColor: highlights.categories[activeHighlight] ?? '#FFF1A8',
-            }}
-          />
-          <select
-            value={activeHighlight}
-            onChange={(e) => onChangeActiveHighlight(e.target.value)}
+        {/* Categoría de resaltado: su color y su nombre; al pulsar, la lista y, al final, gestionar categorías y colores */}
+        <div className="gs-cat-picker relative" ref={catMenuRef}>
+          <button
+            type="button"
+            onClick={() => setCatOpen((o) => !o)}
+            aria-haspopup="menu"
+            aria-expanded={catOpen}
             aria-label={t.editor.highlightCatAria}
-            className="h-8 px-2.5 rounded-md bg-black/5 dark:bg-white/8 border border-[var(--gs-border)] text-xs font-medium text-[var(--gs-text)] focus:outline-none cursor-pointer"
+            title={t.editor.highlightCatAria}
+            className="gs-press h-8 px-2 rounded-md inline-flex items-center gap-1.5 bg-black/5 dark:bg-white/8 border border-[var(--gs-border)] text-xs font-medium text-[var(--gs-text)] cursor-pointer"
           >
-            {categoryNames.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-          </select>
+            <span
+              className="w-3.5 h-3.5 rounded-sm border border-black/25 shrink-0"
+              style={{ backgroundColor: highlights.categories[activeHighlight] ?? '#FFF1A8' }}
+            />
+            <span className="gs-hide-phone max-w-[9rem] truncate">{activeHighlight}</span>
+            <ChevronDown className={`gs-hide-phone w-3 h-3 opacity-60 transition-transform duration-200 ${catOpen ? 'rotate-180' : ''}`} />
+          </button>
+          {catOpen && (
+            <div role="menu" className="gs-glass-popover gs-pop-up absolute bottom-full left-0 mb-2 min-w-[220px] rounded-xl p-1.5 z-40">
+              {categoryNames.map((name, idx) => (
+                <button
+                  key={name}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={activeHighlight === name}
+                  onClick={() => {
+                    onChangeActiveHighlight(name);
+                    setCatOpen(false);
+                  }}
+                  style={{ animationDelay: `${idx * 24}ms` }}
+                  className="gs-menu-item gs-press w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 hover:translate-x-0.5 flex items-center gap-2 cursor-pointer"
+                >
+                  <span className="w-3 h-3 rounded-sm border border-black/25 shrink-0" style={{ backgroundColor: highlights.categories[name] }} />
+                  <span className="flex-1 truncate">{name}</span>
+                  {activeHighlight === name && <span className="gs-check-pop text-[11px]">✓</span>}
+                </button>
+              ))}
+              <div className="my-1 border-t border-[var(--gs-border)]" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setCatOpen(false);
+                  onOpenManageHighlights();
+                }}
+                className="group gs-menu-item gs-press w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 hover:translate-x-0.5 flex items-center gap-2 cursor-pointer"
+              >
+                <Settings2 className="w-3.5 h-3.5 shrink-0 transition-transform duration-300 group-hover:rotate-45" />
+                <span className="flex-1">{t.editor.manageCatsTitle}</span>
+              </button>
+            </div>
+          )}
         </div>
-        <button
-          type="button"
-          onClick={onOpenManageHighlights}
-          title={t.editor.manageCatsTitle}
-          aria-label={t.editor.manageCatsAria}
-          className="gs-press group h-8 w-8 rounded-md flex items-center justify-center text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 shrink-0 cursor-pointer"
-        >
-          <Settings2 className="w-4 h-4 transition-transform duration-300 group-hover:rotate-45" />
-        </button>
 
         <span className="w-px h-5 bg-[var(--gs-border)] shrink-0" />
 
@@ -1574,67 +1610,69 @@ export function ScriptEditor({
             <Eraser className="w-3.5 h-3.5" />
             <span className="gs-hide-phone">{t.editor.clearHighlight}</span>
           </button>
+
+          {/* Filter dropdown */}
+          <div className="relative" ref={filterMenuRef}>
+            <button
+              type="button"
+              onClick={() => setFilterOpen((o) => !o)}
+              aria-label={highlightFilter ? t.editor.onlyCat(highlightFilter) : t.editor.view}
+              className="gs-press h-8 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span className="gs-hide-phone">{highlightFilter ? t.editor.onlyCat(highlightFilter) : t.editor.view}</span>
+              <ChevronDown
+                className={`gs-hide-phone w-3 h-3 opacity-60 transition-transform duration-200 ${
+                  filterOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {filterOpen && (
+              <div className="gs-glass-popover gs-pop-up absolute bottom-full left-0 mb-2 min-w-[208px] rounded-xl p-1.5 z-40">
+                <div className="px-2.5 py-1 text-[11px] font-semibold text-[var(--gs-muted)]">
+                  {t.editor.viewOnly}
+                </div>
+                {categoryNames.map((name, idx) => (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => {
+                      onSetHighlightFilter(name);
+                      setFilterOpen(false);
+                    }}
+                    style={{ animationDelay: `${idx * 24}ms` }}
+                    className="gs-menu-item gs-press w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 hover:translate-x-0.5 flex items-center gap-2 cursor-pointer"
+                  >
+                    <span
+                      className="w-3 h-3 rounded-sm border border-black/25 shrink-0"
+                      style={{ backgroundColor: highlights.categories[name] }}
+                    />
+                    <span className="flex-1 truncate">{name}</span>
+                    {highlightFilter === name && <span className="gs-check-pop text-[11px]">✓</span>}
+                  </button>
+                ))}
+                <div className="my-1 border-t border-[var(--gs-border)]" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSetHighlightFilter(null);
+                    setFilterOpen(false);
+                  }}
+                  className="gs-press w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 hover:translate-x-0.5 flex items-center justify-between cursor-pointer"
+                >
+                  <span>{t.editor.showAll}</span>
+                  {!highlightFilter && <span className="gs-check-pop text-[11px]">✓</span>}
+                </button>
+              </div>
+            )}
+          </div>
+
         </div>
 
         <span className="w-px h-5 bg-[var(--gs-border)] shrink-0" />
 
 
-        {/* Filter dropdown */}
-        <div className="relative" ref={filterMenuRef}>
-          <button
-            type="button"
-            onClick={() => setFilterOpen((o) => !o)}
-            aria-label={highlightFilter ? t.editor.onlyCat(highlightFilter) : t.editor.view}
-            className="gs-press h-8 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Eye className="w-3.5 h-3.5" />
-            <span className="gs-hide-phone">{highlightFilter ? t.editor.onlyCat(highlightFilter) : t.editor.view}</span>
-            <ChevronDown
-              className={`gs-hide-phone w-3 h-3 opacity-60 transition-transform duration-200 ${
-                filterOpen ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
-
-          {filterOpen && (
-            <div className="gs-glass-popover gs-pop-up absolute bottom-full left-0 mb-2 min-w-[208px] rounded-xl p-1.5 z-40">
-              <div className="px-2.5 py-1 text-[11px] font-semibold text-[var(--gs-muted)]">
-                {t.editor.viewOnly}
-              </div>
-              {categoryNames.map((name, idx) => (
-                <button
-                  key={name}
-                  type="button"
-                  onClick={() => {
-                    onSetHighlightFilter(name);
-                    setFilterOpen(false);
-                  }}
-                  style={{ animationDelay: `${idx * 24}ms` }}
-                  className="gs-menu-item gs-press w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 hover:translate-x-0.5 flex items-center gap-2 cursor-pointer"
-                >
-                  <span
-                    className="w-3 h-3 rounded-sm border border-black/25 shrink-0"
-                    style={{ backgroundColor: highlights.categories[name] }}
-                  />
-                  <span className="flex-1 truncate">{name}</span>
-                  {highlightFilter === name && <span className="gs-check-pop text-[11px]">✓</span>}
-                </button>
-              ))}
-              <div className="my-1 border-t border-[var(--gs-border)]" />
-              <button
-                type="button"
-                onClick={() => {
-                  onSetHighlightFilter(null);
-                  setFilterOpen(false);
-                }}
-                className="gs-press w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 hover:translate-x-0.5 flex items-center justify-between cursor-pointer"
-              >
-                <span>{t.editor.showAll}</span>
-                {!highlightFilter && <span className="gs-check-pop text-[11px]">✓</span>}
-              </button>
-            </div>
-          )}
-        </div>
 
         {highlightFilter && (
           <button

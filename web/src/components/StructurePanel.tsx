@@ -14,7 +14,7 @@ import { useI18n } from '../contexts/I18nContext';
 import { rectOf } from './RolesEditor';
 import type { Anchor } from './CharacterBox';
 import type { OutlineItem, SidebarTab } from '../types/guion';
-import { crossfade } from '../lib/motion';
+import { crossfade, magnify } from '../lib/motion';
 
 interface StructurePanelProps {
   text: string;
@@ -58,6 +58,9 @@ export function StructurePanel({
   // suave, sin rebotes. Se mide dónde se ven en ese instante (aunque estén a
   // mitad de una animación), así que si se reordenan otra vez siguen desde ahí.
   const listRef = useRef<HTMLDivElement>(null);
+  // Las pestañas de iconos crecen al acercar el ratón, como los iconos de la barra de arriba
+  const sideTabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => (sideTabsRef.current ? magnify(sideTabsRef.current, { selector: ':scope > button', peak: 1.22, iconOnly: true }) : undefined), []);
   const positions = useRef(new Map<string, number>());
   // Cambia al soltar una tarjeta arrastrada, para que todas se asienten suavemente
   const [settle, setSettle] = useState(0);
@@ -308,7 +311,7 @@ export function StructurePanel({
       <StructureResizer />
       {/* Segmented switcher with spring sliding indicator */}
       <div className="p-2.5 pb-1.5">
-        <div className="gs-side-tabs relative grid grid-cols-4 p-1 rounded-lg bg-black/6 dark:bg-white/8">
+        <div ref={sideTabsRef} className="gs-side-tabs relative grid grid-cols-4 p-1 rounded-lg bg-black/6 dark:bg-white/8">
           <span
             aria-hidden="true"
             className="gs-seg-thumb absolute top-1 bottom-1 left-1 rounded-md bg-white dark:bg-white/16 shadow-sm pointer-events-none"

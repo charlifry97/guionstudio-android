@@ -10,7 +10,7 @@ type Tone = 'ok' | 'busy' | 'idle' | 'bad';
 const TONE: Record<Tone, string> = { ok: 'bg-emerald-500', busy: 'bg-amber-400', idle: 'bg-neutral-400', bad: 'bg-red-500' };
 
 export function SafetyIndicator({ google, online, onToggle, status, account, mother, onManage }: {
-  /** Google disponible en este sistema; si no, nada de Drive ni del interruptor (Google es opcional) */
+  /** Google disponible en este sistema; si no, el interruptor y Drive se ven desactivados, con dónde sí funcionan */
   google: boolean;
   online: boolean;
   onToggle: (on: boolean) => void;
@@ -50,7 +50,7 @@ export function SafetyIndicator({ google, online, onToggle, status, account, mot
   );
 
   return (
-    <div ref={box} className="relative">
+    <div ref={box} data-guide="safety" className="relative">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -66,25 +66,25 @@ export function SafetyIndicator({ google, online, onToggle, status, account, mot
         <div className="gs-glass-popover gs-pop-in absolute right-0 top-10 z-50 w-72 rounded-xl p-3.5 flex flex-col gap-2">
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm font-semibold text-[var(--gs-text)]">{g.safety}</p>
-            {google && (
             <button
               type="button"
               role="switch"
               aria-checked={online}
               aria-label={online ? g.online : g.offline}
-              onClick={() => onToggle(!online)}
-              className={`gs-online-switch relative h-7 w-[92px] rounded-full shrink-0 cursor-pointer text-[11px] font-semibold ${online ? 'bg-emerald-600 text-white' : 'bg-black/10 dark:bg-white/14 text-[var(--gs-text)]'}`}
+              disabled={!google}
+              title={google ? undefined : g.onlyApp}
+              onClick={() => google && onToggle(!online)}
+              className={`gs-online-switch relative h-7 w-[92px] rounded-full shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 text-[11px] font-semibold ${online ? 'bg-emerald-600 text-white' : 'bg-black/10 dark:bg-white/14 text-[var(--gs-text)]'}`}
             >
               <span className={`absolute inset-y-0 flex items-center ${online ? 'left-3' : 'right-3'}`}>{online ? g.online : g.offline}</span>
               <span className="gs-online-thumb absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow flex items-center justify-center text-neutral-700" style={{ transform: `translateX(${online ? 64 : 0}px)` }}>
                 {online ? <Cloud className="w-3.5 h-3.5" /> : <CloudOff className="w-3.5 h-3.5" />}
               </span>
             </button>
-            )}
           </div>
-          {google && <p className="text-xs text-[var(--gs-muted)]">{online ? g.onlineHint : g.offlineHint}</p>}
+          <p className="text-xs text-[var(--gs-muted)]">{!google ? g.onlyApp : online ? g.onlineHint : g.offlineHint}</p>
           <div className="border-t border-[var(--gs-border)] pt-1">
-            {google && row(Cloud, g.drive, driveText, driveTone)}
+            {row(Cloud, g.drive, google ? driveText : g.onlyAppShort, driveTone)}
             {row(FolderOpen, g.mother, motherText, motherTone)}
             {row(Network, g.lan, g.lanManual, 'idle')}
           </div>

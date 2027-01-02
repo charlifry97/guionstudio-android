@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { isPhone } from '../lib/device';
 import {
@@ -109,12 +109,28 @@ export function TopBar({
     setTitleDraft(null);
   };
   const rightControlsRef = useRef<HTMLDivElement>(null);
+  // Vistas: cada botón mide lo que su texto, y la píldora se mide sobre el activo (antes, cinco partes iguales)
+  const viewsRef = useRef<HTMLDivElement>(null);
+  const [thumb, setThumb] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const box = viewsRef.current;
+    if (!box) return;
+    const place = () => {
+      const b = box.querySelector<HTMLElement>('button[aria-current="page"]');
+      // La píldora ya parte de 2 px (left-0.5)
+      setThumb(b ? { x: b.offsetLeft - 2, w: b.offsetWidth } : null);
+    };
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [space, lang, activeDoc?.id, reviewing]);
   // Iconos: crece el dibujo, centrado en su botón y sin salirse (16 px × 1,22 cabe en 32). Vistas: la misma campana
   const headerRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const stops = [
       rightControlsRef.current && magnify(rightControlsRef.current, { peak: 1.22, origin: 'center', iconOnly: true }),
-      headerRef.current && magnify(headerRef.current, { selector: '.gs-views > button', peak: 1.18, sigma: 60 }),
+      headerRef.current && magnify(headerRef.current, { selector: '.gs-views > button', peak: 1.06, sigma: 45 }),
     ];
     return () => stops.forEach((stop) => stop && stop());
   }, []);
@@ -157,14 +173,11 @@ export function TopBar({
         </button>
 
         {activeDoc && !reviewing && (
-          <div className="gs-tab-in relative gs-views grid grid-cols-5 p-0.5 rounded-lg bg-black/6 dark:bg-white/8">
+          <div ref={viewsRef} className="gs-tab-in relative gs-views flex p-0.5 rounded-lg bg-black/6 dark:bg-white/8">
             <span
               aria-hidden="true"
               className="gs-seg-thumb absolute top-0.5 bottom-0.5 left-0.5 rounded-md bg-white dark:bg-white/16 shadow-sm pointer-events-none"
-              style={{
-                width: 'calc((100% - 4px) / 5)',
-                transform: `translateX(${['script', 'story', 'board', 'refs', 'review'].indexOf(space!) * 100}%)`,
-              }}
+              style={thumb ? { width: thumb.w, transform: `translateX(${thumb.x}px)` } : { opacity: 0 }}
             />
             {([
               ['script', t.topBar.script],

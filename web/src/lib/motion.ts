@@ -37,6 +37,11 @@ export function crossfade(update: () => void, shared?: Element | null, morph?: '
   }
 }
 
+/** Lo que nace durante un fundido no repite su entrada: el fundido ya lo trae. Antes, al acabar, se apagaba y volvía a entrar (parpadeo) */
+export const markVtBorn = (el: HTMLElement | null): void => {
+  if (el && document.documentElement.classList.contains('gs-vt')) el.dataset.vtBorn = '';
+};
+
 /** Iconos que crecen al acercar el ratón, con la curva de campana del referente: el más cercano crece más y los vecinos lo acompañan con menos intensidad. Devuelve cómo quitarlo */
 export function magnify(
   bar: HTMLElement,
