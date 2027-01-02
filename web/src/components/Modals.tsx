@@ -1808,12 +1808,13 @@ export function TemplatesModal({
               <button
                 key={tpl.id}
                 type="button"
+                data-selected={isSelected}
                 onClick={() => setSelectedId(tpl.id)}
                 onDoubleClick={(e) => {
                   onSelect(tpl, e.currentTarget);
                   onClose();
                 }}
-                className={`gs-press group text-left rounded-xl border p-3.5 transition-all cursor-pointer flex flex-col gap-2 bg-gradient-to-br ${
+                className={`gs-tpl-card gs-press group text-left rounded-xl border p-3.5 transition-all cursor-pointer flex flex-col gap-2 bg-gradient-to-br ${
                   tpl.accentClass
                 } ${
                   isSelected
@@ -1823,11 +1824,11 @@ export function TemplatesModal({
               >
                 <div className="flex items-start justify-between gap-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-lg bg-black/8 dark:bg-white/12 text-[var(--gs-text)] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
+                    <div className="gs-tpl-icon w-9 h-9 rounded-lg bg-black/8 dark:bg-white/12 text-[var(--gs-text)] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
                       <Icon className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[var(--gs-text)] truncate">
+                      <div className="gs-tpl-name text-sm font-semibold text-[var(--gs-text)] truncate">
                         {copy.name}
                       </div>
                       <div className="text-[11px] text-[var(--gs-muted)] truncate">
@@ -1835,7 +1836,7 @@ export function TemplatesModal({
                       </div>
                     </div>
                   </div>
-                  <span className="shrink-0 px-2 py-0.5 rounded-md text-[10px] font-medium bg-black/8 dark:bg-white/12 text-[var(--gs-text)]/80 whitespace-nowrap tabular-nums">
+                  <span className="gs-tpl-badge shrink-0 px-2 py-0.5 rounded-md text-[10px] font-medium bg-black/8 dark:bg-white/12 text-[var(--gs-text)]/80 whitespace-nowrap tabular-nums">
                     {tpl.actsCount > 0
                       ? t.modals.templates.actsStages(tpl.actsCount, tpl.beatsCount)
                       : t.modals.templates.blankBadge}
@@ -1864,7 +1865,7 @@ export function TemplatesModal({
 
         {/* Selected template stages preview */}
         {selectedTemplate.beatsPreview.length > 0 && (
-          <div className="rounded-xl border border-[var(--gs-border)] bg-black/[0.03] dark:bg-white/[0.04] px-3.5 py-2.5">
+          <div className="gs-tpl-preview rounded-xl border border-[var(--gs-border)] bg-black/[0.03] dark:bg-white/[0.04] px-3.5 py-2.5">
             <div className="text-[11px] font-semibold text-[var(--gs-muted)] mb-1.5">
               {t.modals.templates.previewStages} · {t.modals.templates.items[selectedTemplate.id].name}
               {selectedTemplate.storyExample ? ` (${selectedTemplate.storyExample})` : ''}
@@ -1873,7 +1874,7 @@ export function TemplatesModal({
               {selectedTemplate.beatsPreview.map((beat, i) => (
                 <span
                   key={beat}
-                  className="px-2 py-0.5 rounded-md text-[11px] bg-black/[0.06] dark:bg-white/[0.08] text-[var(--gs-text)]/85 tabular-nums"
+                  className="gs-tpl-chip px-2 py-0.5 rounded-md text-[11px] bg-black/[0.06] dark:bg-white/[0.08] text-[var(--gs-text)]/85 tabular-nums"
                 >
                   {selectedTemplate.id === 'story-circle' || selectedTemplate.id === 'five-acts'
                     ? beat
