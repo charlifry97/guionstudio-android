@@ -16,10 +16,18 @@ import {
   PenLine,
   ChevronDown,
   Copy,
+  AlignLeft,
+  Clapperboard,
+  User,
+  MessageSquareQuote,
+  Parentheses,
+  Scissors,
+  Drama,
+  Film,
+  type LucideIcon,
 } from 'lucide-react';
 import {
   ELEMENT_CYCLE,
-  ELEMENT_PREFIXES,
   FORMAT_BUTTONS,
   SCRIPT_COLORS,
   SCRIPT_COLORS_DARK_PAPER,
@@ -31,9 +39,10 @@ import {
   detectLineType,
   normalizeStructuralCase,
   paragraphCount,
-  stripStructuralPrefix,
   wordCount,
 } from '../lib/parser';
+import { formatLines } from '../lib/formatLines';
+import { RollingText } from './RollingNumber';
 import { getMemorySuggestions } from '../lib/storyMemory';
 import {
   buildCharacterTokens,
@@ -58,6 +67,19 @@ import type {
   SpellingError,
 } from '../types/guion';
 
+
+const FORCED_MARK_RE: Partial<Record<string, RegExp>> = { ACTION: /^\s*!/, CHARACTER: /^\s*@/, SCENE: /^\s*\.(?=\S)/, TRANSITION: /^\s*>+\s*/, ACT: /^\s*#+\s*/, SEQ: /^\s*#+\s*/ };
+// Barra del guion: solo iconos; el nombre sale al pasar el ratón.
+const FORMAT_ICONS: Record<EditableElementType, LucideIcon> = {
+  ACTION: AlignLeft,
+  SCENE: Clapperboard,
+  CHARACTER: User,
+  DIALOGUE: MessageSquareQuote,
+  PARENTHETICAL: Parentheses,
+  TRANSITION: Scissors,
+  ACT: Drama,
+  SEQ: Film,
+};
 export interface ScriptEditorHandle {
   focus: () => void;
   scrollToLine: (lineNum: number) => void;
@@ -618,21 +640,17 @@ export function ScriptEditor({
     }
     const ta = textareaRef.current;
     if (!ta) return;
-    const [start, end] = getCurrentLineBounds(ta);
-    const current = text.slice(start, end);
-    let body = stripStructuralPrefix(current);
-    if (['ACT', 'SEQ', 'SCENE', 'CHARACTER', 'TRANSITION'].includes(element)) {
-      body = body.toUpperCase();
-    }
-    const prefix = ELEMENT_PREFIXES[element] ?? '';
-    const newLine = prefix + body;
-    const nextText = text.slice(0, start) + newLine + text.slice(end);
+    const { selectionStart: selStart, selectionEnd: selEnd } = ta;
+    const { text: nextText, from, to, failed } = formatLines(text, selStart, selEnd, element);
+    if (failed) onNotify(t.editor.dialogueNeedsCharacter);
+    if (nextText === text) return;
     acCooldownUntilRef.current = Date.now() + 450;
     setAcItems([]);
     onChangeText(nextText, true);
     requestAnimationFrame(() => {
       ta.focus();
-      ta.setSelectionRange(start + newLine.length, start + newLine.length);
+      if (selEnd > selStart) ta.setSelectionRange(from, to);
+      else ta.setSelectionRange(to, to);
     });
   };
 
@@ -1081,16 +1099,19 @@ export function ScriptEditor({
         boxShadow: noted?.has(lineStart) ? '-5px 0 0 -1px rgb(245, 212, 9)' : undefined,
       };
 
+      // Marca de formato forzado (! @ . > #): se ve tenue, no sale al imprimir
+      const markLen = (FORCED_MARK_RE[cls]?.exec(line)?.[0].length) ?? 0;
+      const dim = (t: string, k: number) => <span key={`m${k}`} style={{ opacity: 0.35 }}>{t}</span>;
       if (overlapping.length === 0 && lineSpellErrors.length === 0) {
         return (
           <div key={lineIdx} style={style}>
-            {line ? withBreaks(0, line.length, (t, k) => <React.Fragment key={k}>{t}</React.Fragment>) : '\u200b'}
+            {line ? [...withBreaks(0, markLen, dim), ...withBreaks(markLen, line.length, (t, k) => <React.Fragment key={k}>{t}</React.Fragment>)] : '\u200b'}
           </div>
         );
       }
 
       // Sweep segments for accurate multi-highlight + wavy spell underline painting
-      const points = new Set<number>([0, line.length, ...lineLayout.breaks]);
+      const points = new Set<number>([0, markLen, line.length, ...lineLayout.breaks]);
       for (const h of overlapping) {
         points.add(h.s);
         points.add(h.e);
@@ -1143,7 +1164,7 @@ export function ScriptEditor({
             </mark>
           );
         } else {
-          segments.push(<React.Fragment key={s}>{line.slice(s, e)}</React.Fragment>);
+          segments.push(e <= markLen ? dim(line.slice(s, e), s) : <React.Fragment key={s}>{line.slice(s, e)}</React.Fragment>);
         }
       }
 
@@ -1190,17 +1211,16 @@ export function ScriptEditor({
   return (
     <div className="flex-1 min-w-0 flex flex-col h-full min-h-0">
       {/* Top format toolbar */}
-      <div data-guide="format" className="gs-glass-toolbar border-b px-2.5 py-1.5 flex items-center gap-1 overflow-x-auto shrink-0">
+      <div data-guide="format" className="gs-glass-toolbar border-b px-3 py-1.5 flex items-center gap-1 overflow-x-auto shrink-0">
         <button
           type="button"
           onClick={onUndo}
           disabled={!canUndo || Boolean(highlightFilter)}
           title={`${t.common.undo} (Ctrl+Z)`}
           aria-label={t.common.undo}
-          className="gs-press h-8 px-2 rounded-md text-xs font-medium inline-flex items-center gap-1 text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none whitespace-nowrap shrink-0 cursor-pointer"
+          className="gs-press h-8 w-8 rounded-md inline-flex items-center justify-center text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none shrink-0 cursor-pointer"
         >
-          <Undo2 className="w-3.5 h-3.5" />
-          <span className="hidden lg:inline">{t.common.undo}</span>
+          <Undo2 className="w-4 h-4" />
         </button>
         <button
           type="button"
@@ -1208,10 +1228,9 @@ export function ScriptEditor({
           disabled={!canRedo || Boolean(highlightFilter)}
           title={`${t.common.redo} (Ctrl+Y)`}
           aria-label={t.common.redo}
-          className="gs-press h-8 px-2 rounded-md text-xs font-medium inline-flex items-center gap-1 text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none whitespace-nowrap shrink-0 cursor-pointer"
+          className="gs-press h-8 w-8 rounded-md inline-flex items-center justify-center text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none shrink-0 cursor-pointer"
         >
-          <Redo2 className="w-3.5 h-3.5" />
-          <span className="hidden lg:inline">{t.common.redo}</span>
+          <Redo2 className="w-4 h-4" />
         </button>
 
         <div className="w-px h-5 bg-[var(--gs-border)] mx-1.5 shrink-0" />
@@ -1236,6 +1255,7 @@ export function ScriptEditor({
         )}
         {!isPhone() && FORMAT_BUTTONS.map(({ element, shortcut }) => {
           const label = t.editor.formatLabels[element];
+          const Icon = FORMAT_ICONS[element];
           return (
             <button
               key={element}
@@ -1243,9 +1263,10 @@ export function ScriptEditor({
               disabled={Boolean(highlightFilter) || printPreview}
               onClick={() => applyElementType(element)}
               title={t.editor.formatTooltip(label, shortcut)}
-              className="gs-press h-8 px-2.5 rounded-md text-xs font-medium text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none whitespace-nowrap shrink-0 cursor-pointer"
+              aria-label={label}
+              className="gs-press h-8 w-8 rounded-md inline-flex items-center justify-center text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none shrink-0 cursor-pointer"
             >
-              {label}
+              <Icon className="w-4 h-4" />
             </button>
           );
         })}
@@ -1254,28 +1275,19 @@ export function ScriptEditor({
 
         <div className="flex-1 min-w-2" />
 
-        <SaveVersionButton fileName={openFileName} onClick={onSaveVersion} />
+        <SaveVersionButton fileName={openFileName} onClick={onSaveVersion} iconOnly />
         <button
           type="button"
           onClick={() => setPrintPreview((p) => !p)}
           title={printPreview ? t.editor.backToEditorTitle : t.editor.printPreviewTitle}
-          className={`gs-press h-8 px-3 rounded-md text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+          aria-label={printPreview ? t.editor.backToEditor : t.editor.printPreview}
+          className={`gs-press h-8 w-8 ml-1 rounded-md inline-flex items-center justify-center shrink-0 cursor-pointer ${
             printPreview
               ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900 shadow-sm'
               : 'text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10'
           }`}
         >
-          {printPreview ? (
-            <>
-              <PenLine className="w-3.5 h-3.5" />
-              <span>{t.editor.backToEditor}</span>
-            </>
-          ) : (
-            <>
-              <Printer className="w-3.5 h-3.5" />
-              <span>{t.editor.printPreview}</span>
-            </>
-          )}
+          {printPreview ? <PenLine className="w-4 h-4" /> : <Printer className="w-4 h-4" />}
         </button>
       </div>
 
@@ -1519,36 +1531,53 @@ export function ScriptEditor({
             ))}
           </select>
         </div>
-
         <button
           type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => toggleBrush('paint')}
-          title={t.editor.highlightTooltip}
-          aria-label={t.editor.highlight}
-          aria-pressed={brush === 'paint'}
-          className={`gs-press h-8 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 text-[var(--gs-text)] whitespace-nowrap shrink-0 cursor-pointer ${
-            brush === 'paint' ? 'bg-black/12 dark:bg-white/16 ring-1 ring-[var(--gs-border)] font-semibold' : 'hover:bg-black/8 dark:hover:bg-white/10'
-          }`}
+          onClick={onOpenManageHighlights}
+          title={t.editor.manageCatsTitle}
+          aria-label={t.editor.manageCatsAria}
+          className="gs-press group h-8 w-8 rounded-md flex items-center justify-center text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 shrink-0 cursor-pointer"
         >
-          <Highlighter className="w-3.5 h-3.5" />
-          <span className="gs-hide-phone">{t.editor.highlight}</span>
+          <Settings2 className="w-4 h-4 transition-transform duration-300 group-hover:rotate-45" />
         </button>
 
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => toggleBrush('erase')}
-          title={t.editor.clearHighlightTooltip}
-          aria-label={t.editor.clearHighlight}
-          aria-pressed={brush === 'erase'}
-          className={`gs-press h-8 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 text-[var(--gs-text)] whitespace-nowrap shrink-0 cursor-pointer ${
-            brush === 'erase' ? 'bg-black/12 dark:bg-white/16 ring-1 ring-[var(--gs-border)] font-semibold' : 'hover:bg-black/8 dark:hover:bg-white/10'
-          }`}
-        >
-          <Eraser className="w-3.5 h-3.5" />
-          <span className="gs-hide-phone">{t.editor.clearHighlight}</span>
-        </button>
+        <span className="w-px h-5 bg-[var(--gs-border)] shrink-0" />
+
+        {/* Herramientas: pintar o borrar conexiones */}
+        <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-black/5 dark:bg-white/8 shrink-0">
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => toggleBrush('paint')}
+            title={t.editor.highlightTooltip}
+            aria-label={t.editor.highlight}
+            aria-pressed={brush === 'paint'}
+            className={`gs-press h-8 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 text-[var(--gs-text)] whitespace-nowrap shrink-0 cursor-pointer ${
+              brush === 'paint' ? 'bg-black/12 dark:bg-white/16 ring-1 ring-[var(--gs-border)] font-semibold' : 'hover:bg-black/8 dark:hover:bg-white/10'
+            }`}
+          >
+            <Highlighter className="w-3.5 h-3.5" />
+            <span className="gs-hide-phone">{t.editor.highlight}</span>
+          </button>
+
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => toggleBrush('erase')}
+            title={t.editor.clearHighlightTooltip}
+            aria-label={t.editor.clearHighlight}
+            aria-pressed={brush === 'erase'}
+            className={`gs-press h-8 px-2.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 text-[var(--gs-text)] whitespace-nowrap shrink-0 cursor-pointer ${
+              brush === 'erase' ? 'bg-black/12 dark:bg-white/16 ring-1 ring-[var(--gs-border)] font-semibold' : 'hover:bg-black/8 dark:hover:bg-white/10'
+            }`}
+          >
+            <Eraser className="w-3.5 h-3.5" />
+            <span className="gs-hide-phone">{t.editor.clearHighlight}</span>
+          </button>
+        </div>
+
+        <span className="w-px h-5 bg-[var(--gs-border)] shrink-0" />
+
 
         {/* Filter dropdown */}
         <div className="relative" ref={filterMenuRef}>
@@ -1607,25 +1636,17 @@ export function ScriptEditor({
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => onSetHighlightFilter(null)}
-          title={t.editor.showAllTooltip}
-          aria-label={t.editor.showAllTooltip}
-          className="gs-hide-phone gs-press h-8 px-2.5 rounded-md text-xs font-medium text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 whitespace-nowrap shrink-0 cursor-pointer"
-        >
-          {t.common.all}
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenManageHighlights}
-          title={t.editor.manageCatsTitle}
-          aria-label={t.editor.manageCatsAria}
-          className="gs-press group h-8 w-8 rounded-md flex items-center justify-center text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 shrink-0 cursor-pointer"
-        >
-          <Settings2 className="w-3.5 h-3.5 transition-transform duration-300 group-hover:rotate-45" />
-        </button>
+        {highlightFilter && (
+          <button
+            type="button"
+            onClick={() => onSetHighlightFilter(null)}
+            title={t.editor.showAllTooltip}
+            aria-label={t.editor.showAllTooltip}
+            className="gs-press h-8 px-2.5 rounded-md text-xs font-medium text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            {t.common.all}
+          </button>
+        )}
 
         {touchUi && (
           <button
@@ -1639,7 +1660,7 @@ export function ScriptEditor({
               keyboardOn ? 'bg-black/12 dark:bg-white/16 ring-1 ring-[var(--gs-border)]' : 'hover:bg-black/8 dark:hover:bg-white/10'
             }`}
           >
-            {keyboardOn ? <KeyboardOff className="w-3.5 h-3.5" /> : <Keyboard className="w-3.5 h-3.5" />}
+            {keyboardOn ? <KeyboardOff className="w-4 h-4" /> : <Keyboard className="w-4 h-4" />}
           </button>
         )}
 
@@ -1652,7 +1673,7 @@ export function ScriptEditor({
 
         {/* Live counts (en el móvil, dentro del botón del ábaco) */}
         <span className="gs-hide-phone text-xs text-[var(--gs-muted)] tabular-nums whitespace-nowrap">
-          {t.editor.counts(words, pages.toFixed(1), paragraphs, lineCount, text.length)}
+          <RollingText text={t.editor.counts(words, pages.toFixed(1), paragraphs, lineCount, text.length)} />
         </span>
         <div className="gs-only-phone relative" ref={countsRef}>
           <button

@@ -481,7 +481,7 @@ export function StoryWorkspace({
         </div>
 
         {/* Status bar */}
-        <div className="gs-glass-toolbar border-t px-4 py-1.5 flex items-center justify-end gap-3 shrink-0">
+        <div className="gs-glass-toolbar border-t px-3 py-1.5 flex items-center justify-end gap-2 shrink-0">
           <SpellcheckPopover
             enabled={spellEnabled}
             loading={spellLoading}

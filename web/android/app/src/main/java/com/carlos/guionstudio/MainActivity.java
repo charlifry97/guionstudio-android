@@ -18,6 +18,8 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // Plugin propio para la Sincronización LAN con el PC
         registerPlugin(GsLanPlugin.class);
+        // Entrar con Google sin navegador (AuthorizationClient)
+        registerPlugin(GsGooglePlugin.class);
         super.onCreate(savedInstanceState);
 
         // El texto de la página no sigue el «tamaño de fuente» del sistema: con la letra

@@ -137,27 +137,29 @@ export function HomeView({
           <h1 className="font-display text-4xl md:text-[46px] font-bold tracking-tight leading-tight text-balance">
             GuionStudio
           </h1>
-          <div className="mt-8 flex flex-wrap items-center gap-2.5">
+          <div className="mt-8 flex flex-col items-start gap-3">
             <button
               type="button"
               onClick={onNewProject}
-              className="gs-press group h-12 sm:h-[52px] px-5 rounded-xl bg-[#f0efe9] text-[#171b22] text-[15px] font-semibold hover:bg-white hover:shadow-md hover:-translate-y-0.5 inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="gs-hero-primary gs-press group h-12 sm:h-[52px] px-5 rounded-xl bg-[#f0efe9] text-[#171b22] text-[15px] font-semibold hover:bg-white hover:shadow-md hover:-translate-y-0.5 inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FilePlus2 className="w-5 h-5 transition-transform duration-200 group-hover:rotate-[-6deg] group-hover:scale-110" />
               <span>{t.home.newScript}</span>
             </button>
+            <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={(e) => onOpenFile(e.currentTarget)}
-              className="gs-press group h-12 sm:h-[52px] px-5 rounded-xl border border-white/25 text-[#f7f7f4] text-[15px] font-medium hover:bg-white/12 hover:-translate-y-0.5 inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="gs-press group h-10 px-4 rounded-lg border border-white/25 text-[#f7f7f4] text-sm font-medium hover:bg-white/12 hover:-translate-y-0.5 inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <FolderOpen className="w-5 h-5 transition-transform duration-200 group-hover:scale-110" />
+              <FolderOpen className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
               <span>{t.home.openProject}</span>
             </button>
-            <button type="button" onClick={onCollaborate} className="gs-press group h-12 sm:h-[52px] px-5 rounded-xl border border-white/25 text-[#f7f7f4] text-[15px] font-medium hover:bg-white/12 hover:-translate-y-0.5 inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer">
-              <Users className="w-5 h-5 transition-transform duration-200 group-hover:scale-110" />
+            <button type="button" onClick={onCollaborate} className="gs-press group h-10 px-4 rounded-lg border border-white/25 text-[#f7f7f4] text-sm font-medium hover:bg-white/12 hover:-translate-y-0.5 inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer">
+              <Users className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
               <span>{REVIEW_DICT[lang].collaborator.button}</span>
             </button>
+            </div>
           </div>
           </div>
           <img

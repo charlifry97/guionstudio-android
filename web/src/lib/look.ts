@@ -103,6 +103,10 @@ export const hexOf = (color: string | null) => (color ?? `#${TEXT_COLOR}`).repla
 export function cleanExportLine(line: string, cls: string): string {
   if (cls === 'ACT' || cls === 'SEQ') return line.replace(/^\s*#+\s*/, '');
   if (cls === 'TRANSITION') return line.replace(/^\s*>+\s*/, '');
+  // Marcas de formato forzado que ponen los botones
+  if (cls === 'ACTION') return line.replace(/^(\s*)!/, '$1');
+  if (cls === 'CHARACTER') return line.replace(/^(\s*)@/, '$1');
+  if (cls === 'SCENE') return line.replace(/^(\s*)\.(?=\S)/, '$1');
   return line;
 }
 

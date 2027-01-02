@@ -443,6 +443,14 @@ function Composer({
   r: ReviewText; label: string; initial: string; hint?: string; allowEmpty: boolean; onDraft: (text: string) => void; onSave: (text: string) => void; onCancel: () => void;
 }) {
   const [text, setText] = useState(initial);
+  const box = useRef<HTMLTextAreaElement>(null);
+  // La caja crece con lo escrito (field-sizing no existe en WebKit).
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`;
+  }, [text]);
   const ready = allowEmpty ? text !== initial : Boolean(text.trim());
   return (
     <form
@@ -457,16 +465,17 @@ function Composer({
       }}
     >
       <textarea
+        ref={box}
         autoFocus
         value={text}
         aria-label={label}
         placeholder={label}
-        rows={Math.min(8, Math.max(2, Math.ceil(text.length / 50), text.split('\n').length))}
+        rows={2}
         onChange={(e) => {
           setText(e.target.value);
           onDraft(e.target.value === initial ? '' : e.target.value || ' ');
         }}
-        className="w-full p-2.5 rounded-lg bg-black/5 dark:bg-white/8 border border-[var(--gs-border)] text-sm leading-relaxed resize-y placeholder:text-[var(--gs-muted)] focus:outline-none focus:ring-2 focus:ring-neutral-500/40"
+        className="w-full p-2.5 rounded-lg bg-black/5 dark:bg-white/8 border border-[var(--gs-border)] text-sm leading-relaxed resize-none overflow-hidden placeholder:text-[var(--gs-muted)] focus:outline-none focus:ring-2 focus:ring-neutral-500/40"
       />
       <div className="flex flex-wrap items-center gap-2">
         {hint && <span className="flex-1 min-w-40 text-xs text-[var(--gs-muted)]">{hint}</span>}

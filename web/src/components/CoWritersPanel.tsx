@@ -4,6 +4,10 @@ import { Check, Copy, RefreshCw, UserMinus, UserPlus, X } from 'lucide-react';
 import { useI18n } from '../contexts/I18nContext';
 import { COWRITE_DICT } from '../lib/i18nCowrite';
 import { addCoWriter, coWritersOf, cutCoWriter, decidePiece, piecesWaiting, renewCoWriter } from '../lib/coAuthor';
+import { keepsDriveAccess, shareCoFolder } from '../lib/coDrive';
+import { validEmail } from '../lib/driveSend';
+import { cloudDrive, googleSession } from '../lib/googleSession';
+import { GOOGLE_DICT, problemText } from '../lib/i18nGoogle';
 import { mailbox } from '../lib/mailbox';
 import { useLinkErrors } from './LinkDialogs';
 import { ModalFrame, btnPrimary, btnSecondary, inputCls } from './Modals';
@@ -21,7 +25,10 @@ export function CoWritersPanel({ doc, me, onChange, onClose }: {
   const { lang } = useI18n();
   const c = COWRITE_DICT[lang];
   const explain = useLinkErrors();
+  const g = GOOGLE_DICT[lang];
+  const google = googleSession().account();
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [copied, setCopied] = useState('');
@@ -37,14 +44,26 @@ export function CoWritersPanel({ doc, me, onChange, onClose }: {
       onChange(next);
       if (!('projectId' in got) && got.url) await navigator.clipboard.writeText(got.url).then(() => setCopied(key), () => undefined);
     } catch (e) {
-      setError(explain(e));
+      setError((e as { code?: string })?.code ? problemText(g, e) : explain(e));
     }
     setBusy('');
   };
   const add = (e: FormEvent) => {
     e.preventDefault();
     const n = name.trim();
-    if (n) void run(`+${n}`, () => addCoWriter(doc, n, me, mailbox())).then(() => setName(''));
+    if (!n) return;
+    void run(`+${n}`, async () => {
+      const got = await addCoWriter(doc, n, me, mailbox());
+      const d = google && email.trim() ? cloudDrive() : null;
+      if (!d) return got;
+      // El coguionista ya tiene su enlace; si Drive falla se avisa, sin perderlo
+      try {
+        return { ...got, doc: await shareCoFolder(got.doc, email, d) };
+      } catch (e) {
+        onChange(got.doc);
+        throw e;
+      }
+    }).then(() => { setName(''); setEmail(''); });
   };
   const copy = (key: string, url: string) => void navigator.clipboard.writeText(url).then(() => setCopied(key), () => undefined);
 
@@ -68,7 +87,7 @@ export function CoWritersPanel({ doc, me, onChange, onClose }: {
                   <button type="button" disabled={!!busy} className={btnSecondary} onClick={() => void run(n, () => renewCoWriter(doc, n, me))}>
                     <RefreshCw className="w-3.5 h-3.5" /> {c.renew}
                   </button>
-                  <button type="button" disabled={!!busy} className={btnSecondary} onClick={() => { if (window.confirm(c.cutAsk(n))) void run(n, () => cutCoWriter(doc, n)); }}>
+                  <button type="button" disabled={!!busy} className={btnSecondary} onClick={() => { if (window.confirm(keepsDriveAccess(doc) ? `${c.cutAsk(n)}\n\n${g.cutDrive}` : c.cutAsk(n))) void run(n, () => cutCoWriter(doc, n)); }}>
                     <UserMinus className="w-3.5 h-3.5" /> {c.cut}
                   </button>
                 </div>
@@ -76,9 +95,10 @@ export function CoWritersPanel({ doc, me, onChange, onClose }: {
             );
           })}
         </ul>
-        <form onSubmit={add} className="flex gap-2">
+        <form onSubmit={add} className="flex flex-wrap gap-2">
           <input value={name} maxLength={80} placeholder={c.name} aria-label={c.name} onChange={(e) => setName(e.target.value)} className={`${inputCls} flex-1`} />
-          <button type="submit" disabled={!!busy || !name.trim()} className={btnPrimary}><UserPlus className="w-3.5 h-3.5" /> {c.add}</button>
+          {google && <input type="email" value={email} maxLength={120} placeholder={g.email} aria-label={g.email} onChange={(e) => setEmail(e.target.value)} className={`${inputCls} flex-1`} />}
+          <button type="submit" disabled={!!busy || !name.trim() || (!!email.trim() && !validEmail(email))} className={btnPrimary}><UserPlus className="w-3.5 h-3.5" /> {c.add}</button>
         </form>
         {error && <p role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">{error}</p>}
 

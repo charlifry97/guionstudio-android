@@ -32,7 +32,7 @@ const reviewOf = (name: string) => hashOf(`cowrite:${name}`);
 
 /** Lo que el coguionista recibe: el proyecto sin lo que es solo del autor, y lo que ya decidió de sus propuestas */
 export function snapshotFor(doc: ProjectDocument, w: CoWriter, author: string): AuthorSnapshot {
-  const { cowriters: _c, coPieces: _q, reviews: _r, reviewing: _g, ...project } = serializeProject(doc);
+  const { cowriters: _c, coPieces: _q, reviews: _r, reviewing: _g, coDrive: _d, ...project } = serializeProject(doc);
   const decided: Record<string, 'yes' | 'no'> = {};
   for (const [id, c] of Object.entries(readReviews(doc)[reviewOf(w.room.name)]?.changes ?? {})) if (c.state) decided[id] = c.state === 'yes' ? 'yes' : 'no';
   for (const p of Object.values(piecesOf(doc))) if (p.by === w.room.name && p.state) decided[p.id] = p.state;

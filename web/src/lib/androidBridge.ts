@@ -2,6 +2,7 @@
 // no hace nada: isAndroidApp() es falso. No importa paquetes de Capacitor:
 // usa los plugins nativos que Capacitor expone en window.Capacitor.Plugins.
 
+import type { GoogleNative } from './googleAuth';
 export type FsEntry = { name: string; type: 'file' | 'directory'; size: number; mtime: number; uri: string };
 
 type Dir = 'DOCUMENTS' | 'CACHE' | 'EXTERNAL' | 'DATA';
@@ -40,12 +41,23 @@ export type GsLanPlugin = {
   migrateStorage?: () => Promise<{ moved: number }>;
 };
 
+/** Plugin nativo de Google (GsGooglePlugin.java / GsGooglePlugin.swift) */
+export type GsGooglePlugin = {
+  grant?: (o: { interactive: boolean }) => Promise<{ token?: string; expiresIn?: number }>;
+  revoke?: () => Promise<void>;
+  authorize?: (o: { url: string; scheme: string }) => Promise<{ back: string }>;
+  secretSave?: (o: { value: string }) => Promise<void>;
+  secretGet?: () => Promise<{ value?: string }>;
+  secretClear?: () => Promise<void>;
+};
+
 type CapPlugins = {
   Filesystem?: FilesystemPlugin;
   Share?: {
     share: (o: { title?: string; text?: string; files?: string[]; dialogTitle?: string }) => Promise<unknown>;
   };
   GsLan?: GsLanPlugin;
+  GsGoogle?: GsGooglePlugin;
 };
 
 type Cap = {
@@ -74,6 +86,36 @@ export const isMobileApp = (): boolean => isAndroidApp() || isIOSApp();
 export const androidFs = (): FilesystemPlugin | undefined => cap()?.Plugins?.Filesystem;
 export const androidLan = (): GsLanPlugin | undefined => cap()?.Plugins?.GsLan;
 export const androidFileSrc = (uri: string): string => cap()?.convertFileSrc?.(uri) ?? uri;
+
+/**
+ * Entrar con Google en el móvil. Android: el sistema da el token sin navegador (Google ya no admite
+ * esquemas propios allí). iPhone, iPad y Mac: la página de Google vuelve por el esquema del cliente iOS.
+ */
+export function mobileGoogle(iosClientId: string): GoogleNative | null {
+  const g = cap()?.Plugins?.GsGoogle;
+  if (!g) return null;
+  if (isAndroidApp())
+    return {
+      redirect: '',
+      authorize: async () => { throw new Error('Android entra sin navegador'); },
+      saveSecret: async () => undefined,
+      loadSecret: async () => null,
+      clearSecret: async () => undefined,
+      grant: async (interactive) => {
+        const r = await g.grant!({ interactive });
+        return r.token ? { token: r.token, expiresIn: r.expiresIn ?? 3000 } : null;
+      },
+      revoke: async () => { await g.revoke?.(); },
+    };
+  const scheme = `com.googleusercontent.apps.${iosClientId.replace(/\.apps\.googleusercontent\.com$/, '')}`;
+  return {
+    redirect: `${scheme}:/oauth2redirect`,
+    authorize: async (url) => (await g.authorize!({ url, scheme })).back,
+    saveSecret: async (value) => { await g.secretSave!({ value }); },
+    loadSecret: async () => (await g.secretGet!()).value ?? null,
+    clearSecret: async () => { await g.secretClear!(); },
+  };
+}
 
 export const ANDROID_FOLDER_NOTICE =
   'Esta función no está disponible en el móvil. Usa la Sincronización LAN para pasar la Carpeta madre al PC.';

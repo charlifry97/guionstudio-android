@@ -308,7 +308,7 @@ export function StructurePanel({
       <StructureResizer />
       {/* Segmented switcher with spring sliding indicator */}
       <div className="p-2.5 pb-1.5">
-        <div className="relative grid grid-cols-4 p-1 rounded-lg bg-black/6 dark:bg-white/8">
+        <div className="gs-side-tabs relative grid grid-cols-4 p-1 rounded-lg bg-black/6 dark:bg-white/8">
           <span
             aria-hidden="true"
             className="gs-seg-thumb absolute top-1 bottom-1 left-1 rounded-md bg-white dark:bg-white/16 shadow-sm pointer-events-none"

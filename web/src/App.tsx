@@ -137,6 +137,14 @@ import { crossfade } from './lib/motion';
 import { Guide } from './components/Guide';
 import { guideSeen, markGuideSeen } from './lib/guide';
 import { coStatusOf, syncProject, type CoStatus } from './lib/coSync';
+import { coFolderOf, updateCoFolder } from './lib/coDrive';
+import { cloudStatus, oneAtATime, syncMotherFolder } from './lib/cloudFolder';
+import { DriveError } from './lib/drive';
+import { isOnlineMode, setOnlineMode } from './lib/online';
+import { SafetyIndicator } from './components/SafetyIndicator';
+import { GoogleAccountDialog } from './components/GoogleAccountDialog';
+import { DriveVersionsDialog } from './components/DriveVersionsDialog';
+import { cloudDrive, googleSession } from './lib/googleSession';
 import { closedOf, coWritingOf, joinFromSnapshot, rebaseOnto, reopen, type AuthorSnapshot } from './lib/coWriter';
 import { coWritersOf } from './lib/coAuthor';
 import { getAuthor, type CoLink } from './lib/coRoom';
@@ -194,6 +202,8 @@ type ActiveModal =
   | { type: 'unsaved'; docId: string; title: string }
   | { type: 'about' }
   | { type: 'update' }
+  | { type: 'google' }
+  | { type: 'drive-versions' }
   | { type: 'backups'; titles: string[] }
   | { type: 'merge'; docId: string }
   | { type: 'quit-unsaved' }
@@ -522,6 +532,60 @@ export default function App() {
     markGuideSeen();
     setGuideOpen(false);
   }, []);
+  // La nube de Drive: al abrir, tras guardar y cada 5 minutos, con sesión de Google y Carpeta madre
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [cloudError, setCloudError] = useState<unknown>(null);
+  const cloudProjects = useCallback(() => [...docsRef.current.map((d) => d.projectTitle), ...recents.map((e) => e.project.title || e.title)], [recents]);
+  // Offline: no se sincroniza solo, pero la sesión de Google sigue abierta
+  const [online, setOnline] = useState(isOnlineMode);
+  const onlineRef = useRef(online);
+  onlineRef.current = online;
+  const cloudProjectsRef = useRef(cloudProjects);
+  cloudProjectsRef.current = cloudProjects;
+  // Una pasada cada vez. La de «Sincronizar» y «Subir ahora» avisa de los errores; la automática, no
+  const cloudPass = useMemo(
+    () =>
+      oneAtATime(async () => {
+        const drive = cloudDrive();
+        if (!drive || !foldersBridge()) throw new DriveError('failed');
+        setCloudBusy(true);
+        try {
+          const got = await syncMotherFolder(cloudProjectsRef.current(), drive);
+          setCloudError(null);
+          // Solo si ha bajado algo: así «gs-refresh» no vuelve a lanzar la nube sin fin
+          if (got.download.length || got.merged.length) window.dispatchEvent(new Event('gs-refresh'));
+        } catch (e) {
+          setCloudError(e);
+          throw e;
+        } finally {
+          setCloudBusy(false);
+        }
+      }),
+    []
+  );
+  const runCloudSync = useCallback(async () => {
+    if (!onlineRef.current || cloudPass.busy() || !cloudDrive() || !foldersBridge()) return;
+    await cloudPass.now().catch(() => undefined);
+  }, [cloudPass]);
+  useEffect(() => {
+    let timer = 0;
+    // Tras guardar llega «gs-refresh»: se espera un poco para juntar varios guardados seguidos
+    const soon = () => { window.clearTimeout(timer); timer = window.setTimeout(() => void runCloudSync(), 8000); };
+    const every = window.setInterval(() => void runCloudSync(), 5 * 60_000);
+    void runCloudSync();
+    window.addEventListener('gs-refresh', soon);
+    return () => { window.clearTimeout(timer); window.clearInterval(every); window.removeEventListener('gs-refresh', soon); };
+  }, [runCloudSync]);
+  const toggleOnline = useCallback((on: boolean) => {
+    setOnlineMode(on);
+    setOnline(on);
+    onlineRef.current = on;
+    if (!on) return;
+    // Online pide entrar con Google: si no hay sesión, se abre la cuenta para entrar
+    if (!googleSession().account()) {
+      if (googleSession().available) setModal({ type: 'google' });
+    } else void runCloudSync();
+  }, [runCloudSync]);
   const [coStatus, setCoStatus] = useState<Record<string, CoStatus>>({});
   const [coBusy, setCoBusy] = useState('');
   const coSync = useCallback(async (doc: ProjectDocument) => {
@@ -535,6 +599,9 @@ export default function App() {
       const { reviews, coPieces, cowriters, coSyncAt } = got.doc.extra;
       updateDoc(doc.id, (d) => ({ ...d, extra: { ...d.extra, reviews, coPieces, cowriters, coSyncAt } }));
     }
+    const drive = coFolderOf(got.doc) ? cloudDrive() : null;
+    // La copia de la carpeta de coescritura en Drive: si falla (sin conexión), se reintenta en la próxima
+    if (drive) void updateCoFolder(got.doc, drive).then((n) => n && updateDoc(doc.id, (d) => ({ ...d, extra: { ...d.extra, coDrive: n.extra.coDrive } })), () => undefined);
     setCoStatus((prev) => ({ ...prev, [doc.id]: got.status }));
     if (got.status.kind === 'closed') notify(COWRITE_DICT[uiLang].status.closed, { duration: 9000 });
     setCoBusy('');
@@ -802,8 +869,8 @@ export default function App() {
 
   /** Abre una copia como proyecto aparte: sin archivo ni identificador, guardarla nunca pisa el otro */
   const openAsCopy = useCallback(
-    (project: GuionProjectFile) => {
-      const title = t.backups.copyTitle(project.title || t.common.untitled);
+    (project: GuionProjectFile, named?: string) => {
+      const title = named ?? t.backups.copyTitle(project.title || t.common.untitled);
       const doc = createDocFromProject({ ...project, project_id: undefined, title });
       setDocs((prev) => [...prev, doc]);
       setActiveTabId(doc.id);
@@ -2097,6 +2164,12 @@ export default function App() {
         case 'update':
           setModal({ type: 'update' });
           break;
+        case 'google':
+          setModal({ type: 'google' });
+          break;
+        case 'drive-versions':
+          setModal({ type: 'drive-versions' });
+          break;
         case 'guide':
           setModal({ type: 'none' });
           setGuideOpen(true);
@@ -2274,6 +2347,17 @@ export default function App() {
       />
 
       <TopBar
+        safety={activeDoc && (
+          <SafetyIndicator
+            google={googleSession().available}
+            online={online}
+            onToggle={toggleOnline}
+            status={cloudStatus(cloudBusy, cloudError)}
+            account={Boolean(googleSession().account())}
+            mother={!foldersBridge() ? 'none' : activeDoc.modified ? 'unsaved' : 'saved'}
+            onManage={() => setModal({ type: 'google' })}
+          />
+        )}
         activeDoc={activeDoc}
         reviewing={Boolean(others)}
         inReview={inReview}
@@ -2878,6 +2962,20 @@ export default function App() {
         );
       })()}
       {modal.type === 'update' && <UpdateModal onClose={() => setModal({ type: 'none' })} />}
+      {modal.type === 'google' && (
+        <GoogleAccountDialog status={cloudStatus(cloudBusy, cloudError)} projects={cloudProjects()} onSync={cloudPass.now} onClose={() => setModal({ type: 'none' })} />
+      )}
+      {modal.type === 'drive-versions' && activeDoc && (
+        <DriveVersionsDialog
+          title={activeDoc.projectTitle}
+          onOpen={(raw, label) => {
+            const project = readProject(raw, `${label}.guion`);
+            if (project) openAsCopy(project, label);
+            setModal({ type: 'none' });
+          }}
+          onClose={() => setModal({ type: 'none' })}
+        />
+      )}
       {modal.type === 'quit-unsaved' && (
         <QuitUnsavedModal
           titles={docs.filter((d) => d.modified).map((d) => d.projectTitle || d.fileName || t.common.untitled)}

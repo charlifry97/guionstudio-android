@@ -826,3 +826,38 @@ svg.lucide { stroke-width: 1.5; }
 .gs-menu-item:hover svg.lucide,
 .gs-menu-item[aria-current] svg.lucide,
 .gs-menu-item[aria-checked='true'] svg.lucide { opacity: 1; }
+
+/* Plantillas: la señalada crece un poco, las demás se difuminan y sus etapas salen en una tarjeta contextual */
+.gs-tpl-card { transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), filter 220ms ease-out, opacity 220ms ease-out, box-shadow 220ms ease-out; }
+@media (hover: hover) {
+  .gs-tpl-card:hover { transform: scale(1.03); z-index: 10; }
+  .gs-tpl-grid:has(.gs-tpl-card:hover) .gs-tpl-card:not(:hover) { filter: blur(2px); opacity: 0.55; }
+}
+.gs-tpl-peek { animation: gs-peek-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes gs-peek-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+@media (prefers-reduced-motion: reduce) {
+  .gs-tpl-card:hover { transform: none; }
+  .gs-tpl-peek { animation: none; }
+}
+
+/* Cuentakilómetros del contador (arreglo 3): inercia y rebote al llegar */
+.gs-roll { display: inline-flex; vertical-align: top; font-variant-numeric: tabular-nums; }
+.gs-roll-col { display: inline-block; height: 1.25em; height: 1lh; overflow: hidden; }
+.gs-roll-strip { display: flex; flex-direction: column; transition-property: transform; transition-timing-function: cubic-bezier(0.34, 1.45, 0.5, 1); will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .gs-roll-strip { transition: none; } }
+
+/* Interruptor Online/Offline (arreglo 10): la bola se desliza con muelle y el color se funde */
+.gs-online-switch { transition: background-color 260ms ease-out, color 260ms ease-out; }
+.gs-online-thumb { transition: transform 380ms cubic-bezier(0.34, 1.4, 0.5, 1); }
+.gs-pop-in { animation: gs-peek-in 180ms cubic-bezier(0.22, 1, 0.36, 1) both; transform-origin: top right; }
+@media (prefers-reduced-motion: reduce) { .gs-online-thumb, .gs-pop-in { transition: none; animation: none; } }
+
+/* Tablero: la tarjeta crece con todo su texto y el fondo se difumina (arreglo 8) */
+.gs-board-blur { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); background: rgba(0, 0, 0, 0.08); }
+.gs-board-big { overflow: hidden; }
+
+
+/* Proporciones (arreglo A): en todas las barras, los botones miden 32 px y comparten esquina (cada estilo pone la suya) */
+.gs-glass-toolbar :is(button.gs-press, .gs-btn, .gs-btn-primary, select) { border-radius: 8px; }
+.gs-glass-toolbar :is(.gs-btn, .gs-btn-primary) { height: 2rem; }
+.gs-glass-toolbar select { height: 2rem; }

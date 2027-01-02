@@ -16,6 +16,18 @@ const SEQ_WORD = '(?:SECUENCIA|S[EÉ]QUENCE|SEQU[EÊ]NCIA|SEQ)(?!\\p{L})\\.?';
 export const ACT_RE = new RegExp(`^\\s*#?\\s*${ACT_WORD}\\s*\\d*\\s*[-:.]?\\s*(.*)$`, 'iu');
 export const SEQ_RE = new RegExp(`^\\s*#{0,2}\\s*${SEQ_WORD}\\s*\\d*\\s*[-:.]?\\s*(.*)$`, 'iu');
 const PAREN_RE = /^\(.*\)$/;
+/** Marcas de formato forzado (Fountain), que ponen los botones cuando la detección automática no basta */
+export const FORCED_MARK: Partial<Record<EditableElementType, string>> = { ACTION: '!', CHARACTER: '@', SCENE: '.', TRANSITION: '> ', ACT: '# ', SEQ: '## ' };
+/** Tipo forzado por la marca del principio de la línea, o null */
+export function forcedType(s: string): EditableElementType | null {
+  if (s.startsWith('!')) return 'ACTION';
+  if (s.startsWith('@')) return 'CHARACTER';
+  if (/^\.(?![.\s])/.test(s)) return 'SCENE';
+  if (s.startsWith('>')) return 'TRANSITION';
+  if (/^##(?!#)\s*\S/.test(s)) return 'SEQ';
+  if (/^#(?!#)\s*\S/.test(s)) return 'ACT';
+  return null;
+}
 const TRANS_END_RE = /^[A-ZÁÉÍÓÚÜÑ\s]+TO:$/;
 const TRANS_WORDS_RE =
   /^(FADE IN|FADE OUT|CORTE A|FUNDIDO A NEGRO|SMASH CUT TO|FUNDIDO)[:.]?$/i;
@@ -104,9 +116,13 @@ export function classify(text: string): ClassifiedLine[] {
     const prevBlank = i === 0 || lines[i - 1].trim() === '';
     let cls: ScriptElementType = 'ACTION';
 
+    const forced = forcedType(s);
     if (ACT_RE.test(s)) {
       cls = 'ACT';
       inDialogue = false;
+    } else if (forced) {
+      cls = forced;
+      inDialogue = forced === 'CHARACTER';
     } else if (SEQ_RE.test(s)) {
       cls = 'SEQ';
       inDialogue = false;
@@ -151,7 +167,8 @@ export function extractOutline(
         type: row.cls,
         offset: row.start,
         line: lineNo,
-        text: text.slice(row.start, row.end).trim().replace(/^#+\s*/, ''),
+        // Sin las marcas de formato forzado (# de acto y secuencia, . de escena)
+        text: text.slice(row.start, row.end).trim().replace(/^(#+\s*|\.(?=\S))/, ''),
       });
     }
   }
@@ -159,7 +176,7 @@ export function extractOutline(
 }
 
 /** El nombre de una línea de personaje, sin «(OFF)» ni «(CONT.)» */
-export const characterName = (line: string): string => (CHAR_NAME_RE.exec(line.trim())?.[1] ?? '').trim();
+export const characterName = (line: string): string => (CHAR_NAME_RE.exec(line.trim().replace(/^@/, ''))?.[1] ?? '').trim();
 
 export function extractCharacters(
   text: string,
@@ -169,11 +186,9 @@ export function extractCharacters(
   const seen = new Set<string>();
   for (const row of classified ?? classify(text)) {
     if (row.cls === 'CHARACTER') {
-      const line = text.slice(row.start, row.end).trim();
-      const match = CHAR_NAME_RE.exec(line);
-      if (match) {
-        const name = match[1].trim();
-        if (name && !seen.has(name)) {
+      const name = characterName(text.slice(row.start, row.end));
+      if (name) {
+        if (!seen.has(name)) {
           seen.add(name);
           chars.push(name);
         }
@@ -192,9 +207,11 @@ export function extractLocations(
   for (const row of classified ?? classify(text)) {
     if (row.cls === 'SCENE') {
       const line = text.slice(row.start, row.end).trim();
-      const match = SCENE_LOC_RE.exec(line);
-      if (match) {
-        const loc = match[2].trim();
+      // Escena forzada con punto: la locación es lo que va antes de « - » (la hora)
+      const forced = /^\.(?=\S)/.test(line) ? line.slice(1).split(/\s+-\s+/)[0] : null;
+      const match = forced === null ? SCENE_LOC_RE.exec(line) : null;
+      if (forced !== null || match) {
+        const loc = (forced ?? match![2]).trim();
         if (loc && !seen.has(loc)) {
           seen.add(loc);
           locs.push(loc);
@@ -324,6 +341,9 @@ export function detectLineType(line: string): EditableElementType {
   const text = line.trim();
   if (!text) return 'ACTION';
   if (SEQ_RE.test(text)) return 'SEQ';
+  if (ACT_RE.test(text)) return 'ACT';
+  const forced = forcedType(text);
+  if (forced) return forced;
   if (ACT_RE.test(text)) return 'ACT';
   if (/^(INT\.|EXT\.|INT\/EXT\.|I\/E\.|EST\.)\s/i.test(text)) return 'SCENE';
   if (text.startsWith('(') && text.endsWith(')')) return 'PARENTHETICAL';

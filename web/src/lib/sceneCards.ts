@@ -1,5 +1,5 @@
 // Fichas de escena: qué ficha acompaña a cada escena del guion.
-import { ACT_RE, SCENE_RE, SEQ_RE, classify, extractOutline } from './parser';
+import { ACT_RE, SCENE_RE, SEQ_RE, classify, extractOutline, forcedType } from './parser';
 import { changeRatio } from './similarity';
 import type { HighlightRange, PlacedCard, SceneCards, SceneData, UnplacedCard } from '../types/guion';
 
@@ -117,7 +117,8 @@ export const cardAt = (cards: SceneCards, offset: number): PlacedCard | undefine
 
 const isHeading = (line: string) => {
   const s = line.trim();
-  return ACT_RE.test(s) || SEQ_RE.test(s) || SCENE_RE.test(s);
+  const forced = forcedType(s);
+  return ACT_RE.test(s) || SEQ_RE.test(s) || SCENE_RE.test(s) || forced === 'SCENE' || forced === 'ACT' || forced === 'SEQ';
 };
 const lineStart = (text: string, at: number) => (at <= 0 ? 0 : text.lastIndexOf('\n', at - 1) + 1);
 const lineEnd = (text: string, at: number) => {

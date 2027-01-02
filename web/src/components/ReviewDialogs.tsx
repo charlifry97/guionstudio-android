@@ -1,6 +1,6 @@
 // Empaquetar, desempaquetar y devolver: el guion viaja en un archivo por el medio que cada uno use.
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { FileDown, Hash, Link2, Mail, MessageCircle, Share2, Wifi, X } from 'lucide-react';
+import { Cloud, FileDown, Hash, Link2, Mail, MessageCircle, Share2, Wifi, X } from 'lucide-react';
 import { useI18n } from '../contexts/I18nContext';
 import { androidLan, canMobileShare, isMobileApp, mobileShare } from '../lib/androidBridge';
 import { contactLink, forgetCollaborator, loadCollaborators, loadMyName, rememberCollaborator, saveMyName } from '../lib/collaborators';
@@ -8,6 +8,9 @@ import { readComments } from '../lib/comments';
 import { createDocFromProject } from '../lib/documents';
 import { triggerDownload } from '../lib/exporters';
 import { folderRequest, foldersBridge, toBase64, type FolderReply } from '../lib/folderBridge';
+import { sendByDrive, validEmail } from '../lib/driveSend';
+import { cloudDrive, googleSession } from '../lib/googleSession';
+import { GOOGLE_DICT, problemText } from '../lib/i18nGoogle';
 import { PROFILE_DICT } from '../lib/i18nProfile';
 import { REVIEW_DICT } from '../lib/i18nReview';
 import { sendToNumber } from '../lib/inbox';
@@ -28,7 +31,7 @@ import { ModalFrame, btnPrimary, btnSecondary, inputCls } from './Modals';
 
 const useReviewText = () => {
   const { t, lang } = useI18n();
-  return { t, r: REVIEW_DICT[lang], p: PROFILE_DICT[lang] };
+  return { t, r: REVIEW_DICT[lang], p: PROFILE_DICT[lang], g: GOOGLE_DICT[lang] };
 };
 
 const Field = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -94,9 +97,10 @@ function SentStep({ sent, contact, subject, onClose }: { sent: Sent; contact: st
 const fold = 'cursor-pointer select-none w-fit text-xs font-semibold text-[var(--gs-muted)] hover:text-[var(--gs-text)]';
 
 /** Un botón principal (el camino más directo que haya) y, plegadas, las demás formas de mandarlo */
-function Buttons({ onClose, action, busy, disabled, wifi, link, number }: { onClose: () => void; action: string; busy?: boolean; disabled?: boolean; wifi?: boolean; link?: string; /** Enviar al número de escritor: lo más directo cuando se puede */ number?: string }) {
+function Buttons({ onClose, action, busy, disabled, wifi, link, number, drive }: { onClose: () => void; action: string; busy?: boolean; disabled?: boolean; wifi?: boolean; link?: string; /** Con la cuenta de Google y un correo: lo primero */ drive?: string; /** Enviar al número de escritor: lo más directo cuando se puede */ number?: string }) {
   const { t, r } = useReviewText();
   const ways = [
+    ...(drive ? [{ value: 'drive', label: drive, Icon: Cloud }] : []),
     ...(number ? [{ value: 'number', label: number, Icon: Hash }] : []),
     ...(link ? [{ value: 'link', label: link, Icon: Link2 }] : []),
     { value: '', label: action, Icon: FileDown },
@@ -147,7 +151,8 @@ function SenderLine({ pack }: { pack: Pack }) {
 }
 
 export function PackDialog({ doc, onWifi, onClose }: { doc: ProjectDocument; onWifi: (what: ToSend, me: string) => void; onClose: () => void }) {
-  const { r, p } = useReviewText();
+  const { r, p, g } = useReviewText();
+  const google = googleSession().account();
   const own = useMyself();
   const explain = useLinkErrors();
   const [direct, setDirect] = useState('');
@@ -156,6 +161,8 @@ export function PackDialog({ doc, onWifi, onClose }: { doc: ProjectDocument; onW
   const [to, setTo] = useState(people[0]?.name ?? '');
   const [role, setRole] = useState(people[0]?.role ?? '');
   const [contact, setContact] = useState(people[0]?.contact ?? '');
+  const [email, setEmail] = useState(validEmail(people[0]?.contact ?? '') ? people[0]!.contact! : '');
+  const [driveTo, setDriveTo] = useState('');
   const [typed, setTyped] = useState(people[0]?.number ? showNumber(people[0].number) : '');
   const number = normalNumber(typed);
   const wrong = !typed.trim() ? '' : !number ? p.badNumber : number === own?.me.number ? p.ownNumber : !own ? p.needProfile : '';
@@ -178,8 +185,11 @@ export function PackDialog({ doc, onWifi, onClose }: { doc: ProjectDocument; onW
     try {
       saveMyName(from);
       const pack = makePack(doc, { from: from.trim(), to: to.trim(), mode, message: message.trim(), include });
-      const person = { name: to, role, contact, ...(number ? { number } : {}) };
-      if (way === 'number') {
+      const person = { name: to, role, contact: contact || (way === 'drive' ? email.trim() : ''), ...(number ? { number } : {}) };
+      if (way === 'drive') {
+        await sendByDrive(JSON.stringify(await signOwn(pack)), doc.projectTitle, email, cloudDrive()!);
+        setDriveTo(to.trim());
+      } else if (way === 'number') {
         await sendToNumber(number!, JSON.stringify(await signOwn(pack)));
         rememberWriter({ number: number!, name: knownWriter(number!)?.name || to.trim() });
         setDirect(to.trim());
@@ -193,14 +203,19 @@ export function PackDialog({ doc, onWifi, onClose }: { doc: ProjectDocument; onW
       } else setSent(await deliver(pack, doc.projectTitle, [doc.projectTitle, to.trim()].filter(Boolean).join(' - '), password));
       rememberCollaborator(person);
     } catch (error) {
-      setError(way === 'link' || way === 'number' ? explain(error) : `${r.failed} ${error instanceof Error ? error.message : ''}`);
+      setError(way === 'drive' ? problemText(g, error) : way === 'link' || way === 'number' ? explain(error) : `${r.failed} ${error instanceof Error ? error.message : ''}`);
     }
     setBusy(false);
   };
 
   return (
-    <ModalFrame title={r.packTitle} subtitle={sent || link || direct ? undefined : r.packIntro} onClose={onClose}>
-      {direct ? (
+    <ModalFrame title={r.packTitle} subtitle={sent || link || direct || driveTo ? undefined : r.packIntro} onClose={onClose}>
+      {driveTo ? (
+        <div className="flex flex-col gap-3 text-sm">
+          <p role="status" className="font-medium">{g.sent(driveTo)}</p>
+          <button type="button" className={`${btnPrimary} self-end`} onClick={onClose}>{r.close}</button>
+        </div>
+      ) : direct ? (
         <DirectStep to={direct} onClose={onClose} />
       ) : link ? (
         <LinkStep link={link} contact={contact} onClose={onClose} />
@@ -212,7 +227,7 @@ export function PackDialog({ doc, onWifi, onClose }: { doc: ProjectDocument; onW
             <ul className="flex flex-wrap gap-1.5">
               {people.slice(0, 8).map((p) => (
                 <li key={p.name} className={`inline-flex items-center rounded-lg border border-[var(--gs-border)] ${p.name === to ? 'bg-black/12 dark:bg-white/16 font-semibold' : ''}`}>
-                  <button type="button" aria-pressed={p.name === to} className="h-8 pl-2.5 text-xs cursor-pointer max-w-48 truncate" onClick={() => { setTo(p.name); setRole(p.role ?? ''); setContact(p.contact ?? ''); setTyped(p.number ? showNumber(p.number) : ''); }}>
+                  <button type="button" aria-pressed={p.name === to} className="h-8 pl-2.5 text-xs cursor-pointer max-w-48 truncate" onClick={() => { setTo(p.name); setRole(p.role ?? ''); setContact(p.contact ?? ''); setEmail(validEmail(p.contact ?? '') ? p.contact! : ''); setTyped(p.number ? showNumber(p.number) : ''); }}>
                     {p.name}{p.role ? ` · ${p.role}` : ''}
                   </button>
                   <button type="button" aria-label={r.forget(p.name)} title={r.forget(p.name)} className="w-7 h-8 inline-flex items-center justify-center cursor-pointer text-[var(--gs-muted)] hover:text-[var(--gs-text)]" onClick={() => setPeople(forgetCollaborator(p.name))}>
@@ -228,6 +243,12 @@ export function PackDialog({ doc, onWifi, onClose }: { doc: ProjectDocument; onW
               <input inputMode="text" autoComplete="off" spellCheck={false} maxLength={40} placeholder={p.toNumberHint} value={typed} onChange={(e) => setTyped(e.target.value)} className={`${inputCls} font-mono`} />
               {wrong && <span className="text-xs text-[var(--gs-muted)]">{wrong}</span>}
             </Field>
+            {google && (
+              <Field label={g.email}>
+                <input type="email" autoComplete="email" maxLength={120} value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
+                {email.trim() && !validEmail(email) && <span className="text-xs text-[var(--gs-muted)]">{g.problems['bad-email']}</span>}
+              </Field>
+            )}
             {askName && <Field label={r.yourName}><input required maxLength={80} value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} /></Field>}
           </div>
           <fieldset className="flex flex-col gap-1.5">
@@ -267,7 +288,7 @@ export function PackDialog({ doc, onWifi, onClose }: { doc: ProjectDocument; onW
             </div>
           </details>
           {error && <p role="alert" className={problem}>{error}</p>}
-          <Buttons onClose={onClose} action={r.saveFile} wifi link={mailbox() ? r.link.create : undefined} number={number && !wrong && mailbox() ? p.send : undefined} busy={busy} disabled={!to.trim() || !from.trim()} />
+          <Buttons onClose={onClose} action={r.saveFile} wifi drive={google && validEmail(email) ? g.send : undefined} link={mailbox() ? r.link.create : undefined} number={number && !wrong && mailbox() ? p.send : undefined} busy={busy} disabled={!to.trim() || !from.trim()} />
         </form>
       )}
     </ModalFrame>

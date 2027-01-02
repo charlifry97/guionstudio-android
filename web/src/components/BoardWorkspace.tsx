@@ -1,6 +1,7 @@
 // El Tablero: una columna por acto, las secuencias como apartados y «Sin colocar» al lado.
 // En «Orden actual» mover una tarjeta mueve el guion; en una prueba, solo la tarjeta.
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, CopyPlus, Pencil, Plus, Redo2, Shuffle, Trash2, Undo2 } from 'lucide-react';
 import { useI18n } from '../contexts/I18nContext';
 import {
@@ -90,7 +91,45 @@ const Card = memo(function Card({
 }) {
   const { t } = useI18n();
   const color = card.data.color ?? (card.loose ? 'var(--gs-muted)' : 'rgb(245,212,9)');
+  // Con el ratón quieto encima, la tarjeta crece con todo su texto y el fondo se difumina (arreglo 8)
+  // Entra y sale con la misma curva, que acelera y frena; si el ratón vuelve a mitad, se da la vuelta sin saltos
+  const [big, setBig] = useState<DOMRect | null>(null);
+  const hover = useRef(0);
+  const bigEl = useRef<HTMLDivElement>(null);
+  const blurEl = useRef<HTMLDivElement>(null);
+  const anims = useRef<Animation[]>([]);
+  const leaving = useRef(false);
+  useEffect(() => () => window.clearTimeout(hover.current), []);
+  useLayoutEffect(() => {
+    const el = bigEl.current;
+    const bl = blurEl.current;
+    if (!big || !el || !bl || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const r = el.getBoundingClientRect();
+    // Crece desde la tarjeta: su centro es el punto de origen
+    el.style.transformOrigin = `${big.left + big.width / 2 - r.left}px ${big.top + big.height / 2 - r.top}px`;
+    const opts: KeyframeAnimationOptions = { duration: 420, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', fill: 'both' };
+    anims.current = [
+      el.animate([{ transform: `scale(${big.width / r.width})`, opacity: 0.35 }, { transform: 'scale(1)', opacity: 1 }], opts),
+      bl.animate([{ opacity: 0 }, { opacity: 1 }], opts),
+    ];
+  }, [big]);
+  const close = () => {
+    leaving.current = false;
+    anims.current = [];
+    setBig(null);
+  };
+  const unpeek = () => {
+    window.clearTimeout(hover.current);
+    if (!big) return;
+    const [grow] = anims.current;
+    if (!grow) return close();
+    leaving.current = true;
+    anims.current.forEach((a) => a.reverse());
+    grow.onfinish = () => leaving.current && close();
+  };
+  const notes = card.data.notes?.trim();
   return (
+    <>
     <div
       role="button"
       tabIndex={0}
@@ -98,7 +137,22 @@ const Card = memo(function Card({
       data-slot={card.id}
       title={card.loose ? undefined : t.board.cardHint}
       aria-label={[card.number, card.heading || t.board.idea, card.summary].filter(Boolean).join('. ')}
-      onPointerDown={(e) => onDown(e, { kind: 'scene', key: card.id })}
+      onPointerDown={(e) => {
+        window.clearTimeout(hover.current);
+        if (big) close();
+        onDown(e, { kind: 'scene', key: card.id });
+      }}
+      onPointerEnter={(e) => {
+        if (e.pointerType !== 'mouse' || e.buttons) return;
+        if (leaving.current) {
+          leaving.current = false;
+          anims.current.forEach((a) => a.reverse());
+          return;
+        }
+        const el = e.currentTarget;
+        hover.current = window.setTimeout(() => !document.documentElement.classList.contains('gs-card-dragging') && setBig(el.getBoundingClientRect()), 500);
+      }}
+      onPointerLeave={unpeek}
       onClick={() => onOpen(card.id)}
       onDoubleClick={() => onGo(card.id)}
       onKeyDown={(e) => {
@@ -143,6 +197,34 @@ const Card = memo(function Card({
         {!(card.loose && card.loose.origin === 'idea') && <span className="ml-auto tabular-nums">{t.board.pages(card.pages)}</span>}
       </p>
     </div>
+    {big &&
+      createPortal(
+        <>
+          <div ref={blurEl} aria-hidden="true" className="gs-board-blur fixed inset-0 z-[90] pointer-events-none" />
+          <div
+            ref={bigEl}
+            aria-hidden="true"
+            className="gs-board-big fixed z-[91] rounded-xl border-l-4 bg-white dark:bg-neutral-800 shadow-2xl px-4 py-3 pointer-events-none text-[var(--gs-text)]"
+            style={{
+              borderLeftColor: color,
+              left: Math.max(8, Math.min(big.left + big.width / 2 - Math.max(big.width * 1.4, 300) / 2, window.innerWidth - Math.max(big.width * 1.4, 300) - 8)),
+              top: Math.max(8, Math.min(big.top - 12, window.innerHeight - 360)),
+              width: Math.max(big.width * 1.4, 300),
+              maxHeight: Math.min(window.innerHeight - 16, 520),
+            }}
+          >
+            <p className="text-sm font-semibold leading-snug break-words">
+              {card.number !== undefined && <span className="tabular-nums text-[var(--gs-muted)] font-medium">{card.number} </span>}
+              {card.heading || t.board.idea}
+            </p>
+            {card.summary && <p className="mt-1.5 text-sm leading-relaxed break-words whitespace-pre-wrap">{card.summary}</p>}
+            {notes && <p className="mt-2 pt-2 border-t border-[var(--gs-border)] text-xs leading-relaxed text-[var(--gs-muted)] whitespace-pre-wrap break-words">{notes}</p>}
+            {people.length > 0 && <p className="mt-2 text-[11px] text-[var(--gs-muted)] capitalize">{people.map((p) => p.name.toLowerCase()).join(' · ')}</p>}
+          </div>
+        </>,
+        document.body
+      )}
+    </>
   );
 });
 
@@ -517,7 +599,7 @@ export function BoardWorkspace({
     for (const c of columns) for (const g of c.groups) if (g.scenes.includes(id)) return g.key ?? c.key ?? '';
     return LOOSE;
   };
-  const iconBtn = `${btnSecondary} !px-0 w-9`;
+  const iconBtn = `${btnSecondary} !px-0 w-8`;
   const column = 'shrink-0 w-[17rem] h-full flex flex-col rounded-xl bg-black/4 dark:bg-white/5 gs-board-column';
   const barAt = (col: string, after: string) => target?.column === col && target.after === after && <Bar />;
   const cardOf = (id: string) => {
@@ -529,7 +611,7 @@ export function BoardWorkspace({
 
   return (
     <section className="gs-board flex-1 min-w-0 h-full flex flex-col" aria-label={b.title}>
-      <div className="shrink-0 px-3 py-2 flex flex-wrap items-center gap-2 border-b border-[var(--gs-border)]">
+      <div className="gs-glass-toolbar shrink-0 px-3 py-1.5 flex flex-wrap items-center gap-2 border-b border-[var(--gs-border)]">
         <button type="button" className={iconBtn} disabled={!canUndo} onClick={() => go(true)} aria-label={t.common.undo} title={t.common.undo}>
           <Undo2 className="w-4 h-4" />
         </button>

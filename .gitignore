@@ -19,3 +19,6 @@ web/android/capacitor-cordova-android-plugins/
 
 *.log
 .DS_Store
+
+# Identificadores y secreto del cliente de Google: se copian del escritorio al compilar, nunca a git
+web/src/lib/googleConfig.ts

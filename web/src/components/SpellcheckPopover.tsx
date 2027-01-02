@@ -110,7 +110,7 @@ export function SpellcheckPopover({
           }
         }}
         title={t.spell.buttonTooltip}
-        className={`gs-press h-7 px-2 rounded-md text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+        className={`gs-press h-8 px-2 rounded-md text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
           !enabled
             ? 'text-[var(--gs-muted)] hover:bg-black/6 dark:hover:bg-white/8'
             : loading

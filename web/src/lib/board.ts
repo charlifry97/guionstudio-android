@@ -2,7 +2,7 @@
 // Un orden es la lista de trozos del guion: la ficha de cada escena, y los actos y
 // secuencias por su texto (las claves de `partsOf`). «Sin colocar» queda fuera de la lista.
 import { partsOf, settled, type Part } from './merge';
-import { SCENE_RE, extractCharacters, extractOutline, classify, mergeRanges, sceneSynopsis } from './parser';
+import { SCENE_RE, forcedType, extractCharacters, extractOutline, classify, mergeRanges, sceneSynopsis } from './parser';
 import { hasData, newId, scenesOf } from './sceneCards';
 import { applyScriptEdit } from './scriptEdits';
 import type { HighlightRange, Piece, PlacedCard, ProjectDocument, SceneCards, SceneData, UndoEntry, UnplacedCard } from '../types/guion';
@@ -94,7 +94,8 @@ const same = (a: string[], b: string[]) => a.length === b.length && a.every((k, 
 /** Una tarjeta suelta, lista para entrar en el guion */
 function textToPlace(card: UnplacedCard, heading: string): { text: string; ranges: HighlightRange[] } {
   const text = card.text.trimEnd();
-  if (SCENE_RE.test(text.split('\n', 1)[0].trim())) return { text, ranges: card.ranges };
+  const first = text.split('\n', 1)[0].trim();
+  if (SCENE_RE.test(first) || forcedType(first) === 'SCENE') return { text, ranges: card.ranges };
   const head = `${heading}${text ? '\n\n' : ''}`;
   return { text: head + text, ranges: card.ranges.map((r) => ({ ...r, start: r.start + head.length, end: r.end + head.length })) };
 }

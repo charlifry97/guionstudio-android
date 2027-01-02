@@ -7,6 +7,8 @@ import type { PaperPresetName, ThemePreference } from '../types/guion';
 import { useState } from 'react';
 import { SKINS, SKIN_DICT, loadSkin, saveSkin, type Skin } from '../lib/skin';
 import { GUIDE_DICT } from '../lib/guide';
+import { googleSession } from '../lib/googleSession';
+import { GOOGLE_DICT } from '../lib/i18nGoogle';
 
 /** Un solo menú de apariencia: tema arriba y color del papel debajo. */
 export function PaperColorPopover({
@@ -235,6 +237,8 @@ export function MainMenuPopover({
       <div className="my-1 border-t border-[var(--gs-border)]" />
       {hasPending && item(t.merge.title, 'merge')}
       {item(t.menu.lanSync, 'lan-sync')}
+      {googleSession().available && item(GOOGLE_DICT[lang].account, 'google')}
+      {googleSession().account() && item(GOOGLE_DICT[lang].versions, 'drive-versions', !hasDoc)}
       {foldersBridge() && item(t.menu.backups, 'backups', !hasDoc)}
 
       <div className="my-1 border-t border-[var(--gs-border)]" />

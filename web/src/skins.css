@@ -33,7 +33,8 @@ html.gs-skin-cartel .gs-section-title {
 }
 html.gs-skin-cartel .gs-doc-title { font-size: 1.25rem; line-height: 1; color: var(--gs-c-blue) !important; }
 /* Actos y secuencias en la letra del cartel; las escenas siguen en la de lectura, para que la lista respire */
-html.gs-skin-cartel .gs-outline-title.font-semibold { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--gs-c-blue); }
+/* En pequeño, Rubik: ni estrecha ni ancha, cuadrada y redondeada; la letra estrecha del cartel queda para lo grande */
+html.gs-skin-cartel .gs-outline-title.font-semibold { font-family: 'Rubik', 'Archivo', system-ui, sans-serif; font-size: 0.74rem; font-stretch: normal; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--gs-c-blue); }
 html.gs-skin-cartel.dark .gs-outline-title.font-semibold { color: var(--gs-c-yellow); }
 html.gs-skin-cartel .gs-section-title { font-size: 1.5rem; line-height: 1; text-transform: uppercase; letter-spacing: 0.02em; color: var(--gs-c-blue); }
 html.gs-skin-cartel.dark .gs-section-title { color: var(--gs-c-yellow); }
@@ -79,7 +80,7 @@ html.gs-skin-cartel .gs-hero button {
   font-weight: 800 !important;
   box-shadow: none !important;
 }
-html.gs-skin-cartel .gs-hero button:first-of-type { background: var(--gs-c-blue) !important; color: #fff !important; }
+html.gs-skin-cartel .gs-hero button.gs-hero-primary { background: var(--gs-c-blue) !important; color: #fff !important; }
 
 /* ── Vidrio: cristal líquido (estilo propio; no se mezcla con Cartel) ──
    Referentes: el vidrio líquido de Apple (refracta, borde de luz, brillo que sigue al ratón, rebote al pulsar),
@@ -208,6 +209,15 @@ html.gs-glass:not(.dark) .gs-doc-title { background-image: linear-gradient(100de
 /* Como en el referente: de la tarjeta en la lista al título arriba en 600 ms */
 ::view-transition-group(gs-shared) { animation-duration: 600ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
 html.gs-sharing .gs-shared-target { view-transition-name: gs-shared; }
+/* Las barras de pestañas no se funden: se ven en vivo y la píldora se desliza sin dejar sombra (arreglos 5 y 7) */
+header.gs-topbar { view-transition-name: gs-topbar; }
+.gs-side-tabs { view-transition-name: gs-side-tabs; }
+::view-transition-group(gs-topbar),
+::view-transition-group(gs-side-tabs) { animation: none; }
+::view-transition-old(gs-topbar):not(:only-child),
+::view-transition-old(gs-side-tabs):not(:only-child) { display: none; }
+::view-transition-new(gs-topbar):not(:only-child),
+::view-transition-new(gs-side-tabs):not(:only-child) { animation: none; }
 /* Durante la transición no se suman las entradas de siempre */
 html.gs-vt .gs-view-swap,
 html.gs-vt .gs-sheet-swap { animation: none !important; }
@@ -239,32 +249,32 @@ html.gs-glass .gs-guide-shine { opacity: 1; mix-blend-mode: screen; }
 /* Cartel: tarjetas planas con borde de tinta; la elegida, amarilla; un color del cartel por tarjeta */
 html.gs-skin-cartel .gs-tpl-card {
   background: var(--gs-card-bg) !important;
-  border: 2px solid #1c1b18 !important;
+  border: 1.5px solid #1c1b18 !important;
   border-radius: 6px !important;
-  box-shadow: 4px 4px 0 #1c1b18 !important;
+  box-shadow: 3px 3px 0 #1c1b18 !important;
   opacity: 1 !important;
   transform: none !important;
 }
-html.gs-skin-cartel .gs-tpl-card:hover { box-shadow: 6px 6px 0 #1c1b18 !important; translate: -1px -1px; }
+html.gs-skin-cartel .gs-tpl-card:hover { box-shadow: 5px 5px 0 #1c1b18 !important; translate: -1px -1px; }
 html.gs-skin-cartel .gs-tpl-card[data-selected='true'] { background: #fff4b8 !important; color: var(--gs-c-blue); --tw-ring-shadow: 0 0 #0000; }
 html.gs-skin-cartel .gs-tpl-card[data-selected='true'] :not(.gs-tpl-icon, .gs-tpl-icon *) { color: var(--gs-c-blue) !important; }
 html.gs-skin-cartel .gs-tpl-name {
-  font-family: 'Archivo', system-ui, sans-serif;
-  font-stretch: 62%;
-  font-weight: 900;
-  font-size: 1.05rem;
+  /* Pequeño: Rubik, de proporción normal, cuadrada y redondeada; se lee y no se empasta */
+  font-family: 'Rubik', 'Archivo', system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 0.86rem;
   text-transform: uppercase;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.03em;
   color: var(--gs-c-blue) !important;
 }
-html.gs-skin-cartel.dark .gs-tpl-card { border-color: #f1efe9 !important; box-shadow: 4px 4px 0 #f1efe9 !important; }
+html.gs-skin-cartel.dark .gs-tpl-card { border-color: #f1efe9 !important; box-shadow: 3px 3px 0 #f1efe9 !important; }
 html.gs-skin-cartel.dark .gs-tpl-name { color: var(--gs-c-yellow) !important; }
 /* Un color del cartel por tarjeta, en el cuadro del icono */
-html.gs-skin-cartel .gs-tpl-icon { background: var(--gs-c-blue) !important; color: #fff !important; border-radius: 4px !important; border: 2px solid #1c1b18; }
+html.gs-skin-cartel .gs-tpl-icon { background: var(--gs-c-blue) !important; color: #fff !important; border-radius: 4px !important; border: 1.5px solid #1c1b18; }
 html.gs-skin-cartel .gs-tpl-card:nth-child(3n + 1) .gs-tpl-icon { background: var(--gs-c-red) !important; }
 html.gs-skin-cartel .gs-tpl-card:nth-child(3n) .gs-tpl-icon { background: var(--gs-c-yellow) !important; color: #1c1b18 !important; }
 html.gs-skin-cartel .gs-tpl-badge,
-html.gs-skin-cartel .gs-tpl-chip { background: transparent !important; border: 1.5px solid currentColor; border-radius: 3px !important; font-weight: 700; color: var(--gs-c-blue) !important; }
+html.gs-skin-cartel .gs-tpl-chip { background: transparent !important; border: 1px solid currentColor; border-radius: 3px !important; font-weight: 600; color: var(--gs-c-blue) !important; }
 html.gs-skin-cartel.dark .gs-tpl-badge,
 html.gs-skin-cartel.dark .gs-tpl-chip { color: var(--gs-c-yellow) !important; }
 html.gs-skin-cartel .gs-tpl-preview { background: transparent !important; border: 2px dashed var(--gs-c-blue) !important; border-radius: 6px !important; }
@@ -300,3 +310,16 @@ html[data-morph='outline'] .gs-morph-outline { view-transition-name: gs-morph; }
 /* Durante la transformación no se suman las entradas de siempre */
 html[data-morph] .gs-panel-swap,
 html[data-morph] .gs-sheet-swap { animation: none !important; }
+
+/* ── Modelo actancial: cada papel es una tarjeta del estilo ── */
+html.gs-skin-cartel .gs-actant { border: 1.5px solid #1c1b18 !important; border-radius: 6px !important; box-shadow: 3px 3px 0 #1c1b18 !important; }
+html.gs-skin-cartel.dark .gs-actant { border-color: #f1efe9 !important; box-shadow: 3px 3px 0 #f1efe9 !important; }
+html.gs-skin-cartel .gs-actant h3 { font-family: 'Rubik', 'Archivo', system-ui, sans-serif; }
+html.gs-skin-cartel .gs-actant-key h3 { color: var(--gs-c-blue); }
+html.gs-skin-cartel.dark .gs-actant-key h3 { color: var(--gs-c-yellow); }
+html.gs-glass .gs-actant { border-radius: 16px !important; background: rgba(255, 255, 255, 0.45) !important; border-color: rgba(255, 255, 255, 0.6) !important; box-shadow: var(--gs-glass-rim) !important; }
+html.gs-glass.dark .gs-actant { background: rgba(255, 255, 255, 0.07) !important; border-color: rgba(255, 255, 255, 0.12) !important; }
+
+/* Botones de las barras con la esquina del estilo: cuadrada en Cartel, redonda en Vidrio */
+html.gs-skin-cartel .gs-glass-toolbar :is(button.gs-press, .gs-btn, .gs-btn-primary, select) { border-radius: 4px !important; }
+html.gs-glass .gs-glass-toolbar :is(button.gs-press, .gs-btn, .gs-btn-primary, select) { border-radius: 999px !important; }

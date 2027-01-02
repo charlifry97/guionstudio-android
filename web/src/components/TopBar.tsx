@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { isPhone } from '../lib/device';
 import {
@@ -57,6 +57,8 @@ interface TopBarProps {
   savedCheck: boolean;
   onMenuAction: (id: string) => void;
   onSearchJump: (match: SearchMatch) => void;
+  /** Indicador de seguridad del proyecto, al principio de los controles de la derecha */
+  safety?: React.ReactNode;
 }
 
 export function TopBar({
@@ -82,6 +84,7 @@ export function TopBar({
   savedCheck,
   onMenuAction,
   onSearchJump,
+  safety,
 }: TopBarProps) {
   const { t, lang } = useI18n();
   /** El espacio que se ve: «Colaboración» se abre sobre cualquiera de los otros */
@@ -235,6 +238,7 @@ export function TopBar({
 
       {/* Right */}
       <div ref={rightControlsRef} className="flex items-center gap-1 shrink-0 relative">
+        {safety}
         <div className="relative">
           <button
             type="button"

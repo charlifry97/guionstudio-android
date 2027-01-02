@@ -1786,6 +1786,10 @@ export function TemplatesModal({
 }) {
   const { t } = useI18n();
   const [selectedId, setSelectedId] = useState<TemplateId>('hero-journey');
+  // Tarjeta contextual con las etapas, pegada a la plantilla señalada (debajo, o encima si no cabe)
+  const [peek, setPeek] = useState<{ tpl: ScriptTemplate; rect: DOMRect } | null>(null);
+  const showStages = (tpl: ScriptTemplate, el: HTMLElement) =>
+    setPeek({ tpl, rect: el.getBoundingClientRect() });
   const selectedTemplate = useMemo(
     () => SCRIPT_TEMPLATES.find((tpl) => tpl.id === selectedId) ?? SCRIPT_TEMPLATES[0],
     [selectedId]
@@ -1799,7 +1803,7 @@ export function TemplatesModal({
       maxWidth="max-w-4xl"
     >
       <div className="flex flex-col gap-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[52vh] overflow-y-auto pr-1">
+        <div className="gs-tpl-grid grid grid-cols-1 sm:grid-cols-2 auto-rows-fr gap-2.5 p-2.5 -mx-1">
           {SCRIPT_TEMPLATES.map((tpl) => {
             const Icon = TEMPLATE_ICONS[tpl.id];
             const copy = t.modals.templates.items[tpl.id];
@@ -1809,12 +1813,19 @@ export function TemplatesModal({
                 key={tpl.id}
                 type="button"
                 data-selected={isSelected}
-                onClick={() => setSelectedId(tpl.id)}
+                onPointerEnter={(e) => e.pointerType === 'mouse' && showStages(tpl, e.currentTarget)}
+                onPointerLeave={(e) => e.pointerType === 'mouse' && setPeek(null)}
+                onFocus={(e) => e.currentTarget.matches(':focus-visible') && showStages(tpl, e.currentTarget)}
+                onBlur={() => setPeek(null)}
+                onClick={(e) => {
+                  setSelectedId(tpl.id);
+                  if (!window.matchMedia('(hover: hover)').matches) showStages(tpl, e.currentTarget);
+                }}
                 onDoubleClick={(e) => {
                   onSelect(tpl, e.currentTarget);
                   onClose();
                 }}
-                className={`gs-tpl-card gs-press group text-left rounded-xl border p-3.5 transition-all cursor-pointer flex flex-col gap-2 bg-gradient-to-br ${
+                className={`gs-tpl-card gs-press group relative text-left rounded-xl border px-3.5 py-3 transition-all cursor-pointer flex flex-col gap-2 bg-gradient-to-br ${
                   tpl.accentClass
                 } ${
                   isSelected
@@ -1822,68 +1833,75 @@ export function TemplatesModal({
                     : 'hover:shadow-sm opacity-90 hover:opacity-100'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex-1 flex flex-col gap-2">
+                  <div className="flex items-start gap-3">
                     <div className="gs-tpl-icon w-9 h-9 rounded-lg bg-black/8 dark:bg-white/12 text-[var(--gs-text)] flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105">
                       <Icon className="w-4 h-4" />
                     </div>
-                    <div className="min-w-0">
-                      <div className="gs-tpl-name text-sm font-semibold text-[var(--gs-text)] truncate">
+                    <div className="min-w-0 flex-1">
+                      <div className="gs-tpl-name text-sm font-semibold text-[var(--gs-text)] truncate leading-tight">
                         {copy.name}
                       </div>
-                      <div className="text-[11px] text-[var(--gs-muted)] truncate">
+                      <div className="mt-0.5 text-[11px] text-[var(--gs-muted)] truncate">
                         {copy.author}
                       </div>
+                      <span className="gs-tpl-badge inline-block mt-1.5 px-2 py-0.5 rounded-md text-[10px] font-medium bg-black/8 dark:bg-white/12 text-[var(--gs-text)]/80 whitespace-nowrap tabular-nums">
+                        {tpl.actsCount > 0
+                        ? t.modals.templates.actsStages(tpl.actsCount, tpl.beatsCount)
+                        : t.modals.templates.blankBadge}
+                      </span>
                     </div>
                   </div>
-                  <span className="gs-tpl-badge shrink-0 px-2 py-0.5 rounded-md text-[10px] font-medium bg-black/8 dark:bg-white/12 text-[var(--gs-text)]/80 whitespace-nowrap tabular-nums">
-                    {tpl.actsCount > 0
-                      ? t.modals.templates.actsStages(tpl.actsCount, tpl.beatsCount)
-                      : t.modals.templates.blankBadge}
-                  </span>
+
                 </div>
-
-                <p className="text-xs text-[var(--gs-text)]/80 leading-relaxed">
-                  {copy.description}
-                </p>
-
-                {tpl.storyExample && (
-                  <div className="mt-auto pt-1 flex items-center gap-1.5 text-[11px] font-medium text-[var(--gs-text)]/75">
-                    <BookOpen className="w-3.5 h-3.5 shrink-0 opacity-70" />
-                    <span>
-                      {t.modals.templates.exampleLabel}{' '}
-                      <strong className="font-semibold text-[var(--gs-text)]">
-                        {tpl.storyExample}
-                      </strong>
-                    </span>
-                  </div>
-                )}
               </button>
             );
           })}
         </div>
 
-        {/* Selected template stages preview */}
-        {selectedTemplate.beatsPreview.length > 0 && (
-          <div className="gs-tpl-preview rounded-xl border border-[var(--gs-border)] bg-black/[0.03] dark:bg-white/[0.04] px-3.5 py-2.5">
-            <div className="text-[11px] font-semibold text-[var(--gs-muted)] mb-1.5">
-              {t.modals.templates.previewStages} · {t.modals.templates.items[selectedTemplate.id].name}
-              {selectedTemplate.storyExample ? ` (${selectedTemplate.storyExample})` : ''}
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {selectedTemplate.beatsPreview.map((beat, i) => (
-                <span
-                  key={beat}
-                  className="gs-tpl-chip px-2 py-0.5 rounded-md text-[11px] bg-black/[0.06] dark:bg-white/[0.08] text-[var(--gs-text)]/85 tabular-nums"
-                >
-                  {selectedTemplate.id === 'story-circle' || selectedTemplate.id === 'five-acts'
-                    ? beat
-                    : `${i + 1}. ${beat}`}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
+        {peek &&
+          createPortal(
+            <div
+              className="gs-tpl-peek gs-glass-popover fixed z-[200] rounded-xl px-3.5 py-3 pointer-events-none"
+              style={{
+                left: peek.rect.left,
+                width: peek.rect.width,
+                ...(peek.rect.bottom + 270 < window.innerHeight
+                  ? { top: peek.rect.bottom + 10 }
+                  : { bottom: window.innerHeight - peek.rect.top + 10 }),
+              }}
+              aria-hidden="true"
+            >
+              <p className="text-xs text-[var(--gs-text)]/85 leading-relaxed">{t.modals.templates.items[peek.tpl.id].description}</p>
+              {peek.tpl.storyExample && (
+                <div className="mt-2 flex items-center gap-1.5 text-[11px] font-medium text-[var(--gs-text)]/75">
+                  <BookOpen className="w-3.5 h-3.5 shrink-0 opacity-70" />
+                  <span>
+                    {t.modals.templates.exampleLabel}{' '}
+                    <strong className="font-semibold text-[var(--gs-text)]">{peek.tpl.storyExample}</strong>
+                  </span>
+                </div>
+              )}
+              {peek.tpl.beatsPreview.length > 0 && (
+              <>
+              <div className="text-[11px] font-semibold text-[var(--gs-muted)] mt-3 mb-1.5">
+                {t.modals.templates.previewStages}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {peek.tpl.beatsPreview.map((beat, i) => (
+                  <span
+                    key={beat}
+                    className="gs-tpl-chip px-2 py-0.5 rounded-md text-[11px] bg-black/[0.06] dark:bg-white/[0.08] text-[var(--gs-text)]/85 tabular-nums"
+                  >
+                    {peek.tpl.id === 'story-circle' || peek.tpl.id === 'five-acts' ? beat : `${i + 1}. ${beat}`}
+                  </span>
+                ))}
+              </div>
+              </>
+              )}
+            </div>,
+            document.body
+          )}
 
         <div className="flex items-center justify-end gap-2 pt-2 border-t border-[var(--gs-border)]">
           <button type="button" onClick={onClose} className={btnSecondary}>

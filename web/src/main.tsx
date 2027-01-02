@@ -9,9 +9,11 @@ import {installDeviceClass} from './lib/device';
 import {installMobileDrawers} from './lib/mobileDrawers';
 import {installMobilePopovers} from './lib/mobilePopovers';
 import {installMobileChrome} from './lib/mobileChrome';
+import { setupGoogle } from './lib/googleSetup';
 
 applySkin(loadSkin());
 installLens();
+setupGoogle();
 
 // Móvil, tablet o escritorio: ajusta la interfaz antes de pintarla
 installDeviceClass();

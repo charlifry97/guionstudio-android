@@ -221,6 +221,7 @@ export interface Translations {
     selectTextToHighlight: string;
     selectTextToClear: string;
     clickAllBeforeFormat: string;
+    dialogueNeedsCharacter: string;
     counts: (words: number, pages: string, paragraphs: number, lines: number, chars: number) => string;
   };
   story: {
@@ -865,6 +866,7 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       selectTextToHighlight: 'Pincel resaltador activo: arrastra sobre el texto para resaltarlo. Esc para terminar.',
       selectTextToClear: 'Pincel borrador activo: arrastra sobre el texto para quitar el resaltado. Esc para terminar.',
       clickAllBeforeFormat: 'Pulsa «Todo» antes de cambiar el formato.',
+      dialogueNeedsCharacter: 'El diálogo y la acotación van debajo de un personaje.',
       counts: (w, p, par, l, c) =>
         `${w} palabras · ${p} páginas · ${par} párrafos · ${l} líneas · ${c} caracteres`,
     },
@@ -1628,6 +1630,7 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       selectTextToHighlight: 'Highlighter brush on: drag over the text to highlight it. Esc to finish.',
       selectTextToClear: 'Eraser brush on: drag over the text to remove its highlight. Esc to finish.',
       clickAllBeforeFormat: 'Click “All” before changing formatting.',
+      dialogueNeedsCharacter: 'Dialogue and parentheticals go under a character.',
       counts: (w, p, par, l, c) =>
         `${w} words · ${p} pages · ${par} paragraphs · ${l} lines · ${c} chars`,
     },
@@ -2388,6 +2391,7 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       selectTextToHighlight: 'Pinceau surligneur actif : glissez sur le texte pour le surligner. Échap pour terminer.',
       selectTextToClear: 'Pinceau gomme actif : glissez sur le texte pour retirer le surlignage. Échap pour terminer.',
       clickAllBeforeFormat: 'Cliquez sur « Tout » avant de changer le format.',
+      dialogueNeedsCharacter: 'Le dialogue et la didascalie vont sous un personnage.',
       counts: (w, p, par, l, c) =>
         `${w} mots · ${p} pages · ${par} paragraphes · ${l} lignes · ${c} car.`,
     },
@@ -3150,6 +3154,7 @@ export const UI_DICT: Record<UILanguage, Translations> = {
       selectTextToHighlight: 'Pincel marcador ativo: arraste sobre o texto para destacá-lo. Esc para terminar.',
       selectTextToClear: 'Pincel borracha ativo: arraste sobre o texto para remover o destaque. Esc para terminar.',
       clickAllBeforeFormat: 'Clique em “Tudo” antes de alterar a formatação.',
+      dialogueNeedsCharacter: 'O diálogo e a rubrica vão abaixo de um personagem.',
       counts: (w, p, par, l, c) =>
         `${w} palavras · ${p} páginas · ${par} parágrafos · ${l} linhas · ${c} caracteres`,
     },

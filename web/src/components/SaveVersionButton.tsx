@@ -14,7 +14,7 @@ export function SaveVersionButton({ fileName, onClick, iconOnly }: { fileName: s
       aria-label="Guardar cambios"
       className={`gs-press h-8 ${iconOnly ? 'w-8 justify-center' : 'px-2.5'} ml-1 rounded-md border border-[var(--gs-border)] text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 cursor-pointer`}
     >
-      <Save className="w-3.5 h-3.5" />
+      <Save className={iconOnly ? "w-4 h-4" : "w-3.5 h-3.5"} />
       {/* En el móvil solo el icono, para que quepa en la barra */}
       {!iconOnly && <span className="gs-hide-phone">Guardar cambios</span>}
       {!iconOnly && fileName && <span className="gs-hide-phone max-w-[140px] truncate font-normal opacity-70">{fileName}</span>}
