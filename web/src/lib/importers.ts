@@ -306,9 +306,15 @@ function readHtml(source: string): ReadResult {
     });
   } else {
     doc.querySelectorAll('script, style').forEach((el) => el.remove());
+    // Fuera de <pre>, un salto de línea del código es un espacio
+    const texts = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const node = texts.currentNode as Text;
+      if (!node.parentElement?.closest('pre')) node.data = node.data.replace(/[ \t\r\n]+/g, ' ');
+    }
     doc.querySelectorAll('br').forEach((el) => el.replaceWith('\n'));
     doc.querySelectorAll('p, div, h1, h2, h3, h4, li').forEach((el) => el.append('\n'));
-    lines = (doc.body.textContent ?? '').replace(/\n{3,}/g, '\n\n').trim().split('\n').map((t) => line(t));
+    lines = (doc.body.textContent ?? '').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim().split('\n').map((t) => line(t));
   }
   // Estos formatos numeraban las escenas dentro del texto
   lines.forEach(stripNumber);
@@ -330,7 +336,8 @@ function readRtf(source: string): ReadResult {
     const [r, g, b] = ['red', 'green', 'blue'].map((c) => Number(new RegExp(`\\\\${c}(\\d+)`).exec(entry)?.[1] ?? 0));
     return [r, g, b].map((n) => n.toString(16).padStart(2, '0')).join('');
   });
-  const token = /\\u(-?\d+) ?\??|\\'([0-9a-fA-F]{2})|\\([a-zA-Z]+)(-?\d+)? ?|\\(.)|([{}])|[\r\n]+|([^\\{}\r\n]+)/g;
+  // Word y LibreOffice repiten cada letra con acento para programas antiguos: \u225\'e1 es una sola «á»
+  const token = /\\u(-?\d+) ?(?:\\'[0-9a-fA-F]{2}|\?)?|\\'([0-9a-fA-F]{2})|\\([a-zA-Z]+)(-?\d+)? ?|\\(.)|([{}])|[\r\n]+|([^\\{}\r\n]+)/g;
   type State = { hidden: boolean; bg: string | null; heading: boolean };
   const stack: State[] = [{ hidden: false, bg: null, heading: false }];
   const pieces: Array<{ text: string; color: string | null }> = [];

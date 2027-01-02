@@ -1,4 +1,4 @@
-import { marksToHighlights, readFdx } from './importers';
+import { marksToHighlights, readDocument, readFdx, type ReadResult } from './importers';
 import {
   DEFAULT_HIGHLIGHT_CATEGORIES,
   DEFAULT_ZOOM,
@@ -102,6 +102,24 @@ export function plainProject(raw: string): string {
   }
 }
 
+const withDocument = (base: GuionProjectFile, read: ReadResult): GuionProjectFile => ({
+  ...base,
+  content: read.text,
+  title: read.title,
+  metadata: { ...base.metadata, ...read.metadata },
+  highlights: marksToHighlights(read.marks, base.highlights.categories),
+});
+
+/** Como parseImportedFile, pero también abre los documentos que no son texto sin más (Word, HTML y RTF). */
+export async function parseImportedBytes(
+  bytes: Uint8Array,
+  fileName: string
+): Promise<ReturnType<typeof parseImportedFile>> {
+  if (!/\.(docx|html|rtf)$/i.test(fileName)) return parseImportedFile(new TextDecoder().decode(bytes), fileName);
+  const { project } = parseImportedFile('', '');
+  return { project: withDocument(project, await readDocument(bytes, fileName, 'script')), isProject: false, notice: '' };
+}
+
 export function parseImportedFile(
   raw: string,
   fileName: string
@@ -127,12 +145,7 @@ export function parseImportedFile(
   };
 
   if (lower.endsWith('.fdx')) {
-    const fdx = readFdx(raw);
-    base.content = fdx.text;
-    base.title = fdx.title;
-    base.metadata = { ...base.metadata, ...fdx.metadata };
-    base.highlights = marksToHighlights(fdx.marks, base.highlights.categories);
-    return { project: base, isProject: false, notice: '' };
+    return { project: withDocument(base, readFdx(raw)), isProject: false, notice: '' };
   }
 
   if (!lower.endsWith('.guion') && !lower.endsWith('.json')) {

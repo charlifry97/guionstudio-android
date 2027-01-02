@@ -34,15 +34,16 @@ export function crossfade(update: () => void, shared?: Element | null): void {
   }
 }
 
-/** Iconos que crecen al acercar el ratón, como el Dock del Mac. Devuelve cómo quitarlo */
-export function magnify(bar: HTMLElement, { reach = 90, grow = 0.32 } = {}): () => void {
+/** Iconos que crecen al acercar el ratón, con la curva de campana del referente: el más cercano crece más y los vecinos lo acompañan con menos intensidad. Devuelve cómo quitarlo */
+export function magnify(bar: HTMLElement, { sigma = 38, peak = 1.6 } = {}): () => void {
   if (reduced() || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return () => undefined;
   const items = () => [...bar.querySelectorAll<HTMLElement>(':scope > button, :scope > * > button')];
   const move = (e: PointerEvent) => {
     for (const b of items()) {
       const r = b.getBoundingClientRect();
       const d = Math.abs(e.clientX - (r.left + r.width / 2));
-      const s = 1 + grow * Math.max(0, 1 - d / reach);
+      // shortcut: tope ×1,6 en vez del ×1,78 del reel, para que el icono no se salga de la barra de 48 px
+      const s = 1 + (peak - 1) * Math.exp(-(d * d) / (2 * sigma * sigma));
       b.style.transform = s > 1.001 ? `scale(${s.toFixed(3)})` : '';
     }
   };

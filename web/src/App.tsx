@@ -97,6 +97,7 @@ import {
   loadThemePreference,
   loadUILanguage,
   loadZoom,
+  parseImportedBytes,
   parseImportedFile,
   plainProject,
   removeRecentProject,
@@ -872,7 +873,7 @@ export default function App() {
 
       try {
         const raw = await file.text();
-        const { project, isProject, notice } = parseImportedFile(raw, file.name);
+        const { project, isProject, notice } = await parseImportedBytes(new Uint8Array(await file.arrayBuffer()), file.name);
         if (isProject && showIfOpen(project, raw)) {
           setEnvelopeLaunch(null);
           setWorkspaceVeiled(false);
@@ -2267,7 +2268,7 @@ export default function App() {
       <input
         ref={fileInputRef}
         type="file"
-        accept=".guion,.guionpack,.json,.fountain,.txt,.fdx"
+        accept=".guion,.guionpack,.json,.fountain,.txt,.fdx,.docx,.html,.rtf"
         onChange={handleFileChosen}
         className="hidden"
       />

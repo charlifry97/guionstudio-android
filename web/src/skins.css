@@ -7,7 +7,8 @@ html.gs-skin-vidrio {
   --gs-c-yellow: #f5d409;
 }
 .gs-doc-title { transition: color 200ms var(--gs-ease-out); }
-.gs-dock button { transition: transform 140ms var(--gs-ease-out); transform-origin: center bottom; }
+.gs-dock button { transition: transform 120ms var(--gs-ease-out); transform-origin: center; position: relative; }
+.gs-dock button:hover { z-index: 1; }
 
 /* ── Cartel: colores planos y la letra estrecha de la web ── */
 html.gs-skin-cartel .gs-topbar::after {
@@ -118,7 +119,8 @@ html.gs-skin-vidrio.dark .gs-doc-title { color: #fff !important; }
 /* ── Movimiento: fundido entre vistas y elemento compartido ── */
 ::view-transition-old(root),
 ::view-transition-new(root) { animation-duration: 200ms; animation-timing-function: var(--gs-ease-out); }
-::view-transition-group(gs-shared) { animation-duration: 360ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+/* Como en el referente: de la tarjeta en la lista al título arriba en 600 ms */
+::view-transition-group(gs-shared) { animation-duration: 600ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
 html.gs-sharing .gs-shared-target { view-transition-name: gs-shared; }
 /* Durante la transición no se suman las entradas de siempre */
 html.gs-vt .gs-view-swap,
