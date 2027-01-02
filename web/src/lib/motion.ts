@@ -58,3 +58,51 @@ export function magnify(bar: HTMLElement, { sigma = 38, peak = 1.6 } = {}): () =
     leave();
   };
 }
+
+/** Lente de cristal del estilo Vidrio: un filtro SVG que abomba el fondo de la tarjeta de Inicio donde está el ratón */
+export function installLens(): void {
+  if (document.getElementById('gs-lens')) return;
+  const R = 130;
+  // Mapa de desplazamiento: dentro del círculo empuja hacia fuera (rojo = x, verde = y); fuera, gris neutro
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  if (!g) return;
+  const img = g.createImageData(256, 256);
+  for (let y = 0; y < 256; y++)
+    for (let x = 0; x < 256; x++) {
+      const dx = (x - 127.5) / 127.5;
+      const dy = (y - 127.5) / 127.5;
+      const r = Math.hypot(dx, dy);
+      const k = r < 1 ? (1 - r * r) * 0.95 : 0;
+      const i = (y * 256 + x) * 4;
+      img.data[i] = 128 - 127 * dx * k;
+      img.data[i + 1] = 128 - 127 * dy * k;
+      img.data[i + 2] = 128;
+      img.data[i + 3] = 255;
+    }
+  g.putImageData(img, 0, 0);
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('style', 'position:absolute;width:0;height:0');
+  svg.innerHTML = `<filter id="gs-lens" x="0" y="0" width="100%" height="100%" filterUnits="objectBoundingBox" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+    <feFlood flood-color="rgb(128,128,128)" result="neutral"/>
+    <feImage id="gs-lens-map" href="${c.toDataURL()}" x="-999" y="-999" width="${R * 2}" height="${R * 2}" preserveAspectRatio="none" result="lens"/>
+    <feComposite in="lens" in2="neutral" operator="over" result="map"/>
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="120" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>`;
+  document.body.appendChild(svg);
+  const map = svg.querySelector('#gs-lens-map');
+  if (!map) return;
+  const park = () => map.setAttribute('x', '-999');
+  window.addEventListener('pointermove', (e) => {
+    if (!document.documentElement.classList.contains('gs-glass')) return;
+    const hero = (e.target as Element | null)?.closest?.('.gs-hero');
+    if (!hero) return park();
+    const b = hero.getBoundingClientRect();
+    map.setAttribute('x', String(e.clientX - b.left - R));
+    map.setAttribute('y', String(e.clientY - b.top - R));
+  });
+  document.addEventListener('pointerleave', park);
+}

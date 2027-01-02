@@ -4,12 +4,14 @@ import './index.css';
 import './mobile.css';
 import './skins.css';
 import {applySkin, loadSkin} from './lib/skin';
+import {installLens} from './lib/motion';
 import {installDeviceClass} from './lib/device';
 import {installMobileDrawers} from './lib/mobileDrawers';
 import {installMobilePopovers} from './lib/mobilePopovers';
 import {installMobileChrome} from './lib/mobileChrome';
 
 applySkin(loadSkin());
+installLens();
 
 // Móvil, tablet o escritorio: ajusta la interfaz antes de pintarla
 installDeviceClass();
