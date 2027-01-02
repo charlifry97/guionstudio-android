@@ -5,7 +5,7 @@ import { useI18n } from '../contexts/I18nContext';
 import { isPhone } from '../lib/device';
 import type { PaperPresetName, ThemePreference } from '../types/guion';
 import { useState } from 'react';
-import { SKINS, SKIN_DICT, loadSkin, saveSkin, type Skin } from '../lib/skin';
+import { SKINS, SKIN_DICT, loadGlass, loadSkin, saveGlass, saveSkin, type Skin } from '../lib/skin';
 import { GUIDE_DICT } from '../lib/guide';
 
 /** Un solo menú de apariencia: tema arriba y color del papel debajo. */
@@ -142,20 +142,21 @@ function ThemeSegment({
   );
 }
 
-/** Estilo de la interfaz: Clásico, Cartel o Vidrio */
+/** Estilo de la interfaz (Clásico o Cartel) y, encima, la capa de Vidrio */
 function SkinSegment() {
   const { lang } = useI18n();
   const d = SKIN_DICT[lang];
   const [skin, setSkin] = useState<Skin>(() => loadSkin());
+  const [glass, setGlass] = useState(() => loadGlass());
   const activeIdx = SKINS.indexOf(skin);
   return (
     <div className="mt-3">
       <div className="text-xs font-semibold text-[var(--gs-muted)] mb-2 px-0.5">{d.title}</div>
-      <div className="relative grid grid-cols-3 p-1 rounded-lg bg-black/6 dark:bg-white/8">
+      <div className="relative grid grid-cols-2 p-1 rounded-lg bg-black/6 dark:bg-white/8">
         <span
           aria-hidden="true"
           className="gs-seg-thumb absolute top-1 bottom-1 left-1 rounded-md bg-white dark:bg-white/16 shadow-sm pointer-events-none"
-          style={{ width: 'calc((100% - 8px) / 3)', transform: `translateX(${activeIdx * 100}%)` }}
+          style={{ width: 'calc((100% - 8px) / 2)', transform: `translateX(${activeIdx * 100}%)` }}
         />
         {SKINS.map((id) => (
           <button
@@ -169,6 +170,22 @@ function SkinSegment() {
           </button>
         ))}
       </div>
+      <label className="mt-2 flex items-center justify-between gap-3 px-0.5 cursor-pointer">
+        <span className="flex flex-col">
+          <span className="text-xs font-medium text-[var(--gs-text)]">{d.glass}</span>
+          <span className="text-[11px] text-[var(--gs-muted)]">{d.glassHint}</span>
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={glass}
+          aria-label={d.glass}
+          onClick={() => { saveGlass(!glass); setGlass(!glass); }}
+          className={`gs-switch relative shrink-0 w-10 h-6 rounded-full transition-colors cursor-pointer ${glass ? 'bg-[#015cab]' : 'bg-black/15 dark:bg-white/20'}`}
+        >
+          <span className={`gs-switch-knob absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${glass ? 'translate-x-4' : ''}`} />
+        </button>
+      </label>
     </div>
   );
 }

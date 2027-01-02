@@ -176,7 +176,7 @@ export function HomeView({
         {/* Proyectos recientes */}
         <section data-guide="recents" className="gs-enter" style={{ animationDelay: '70ms' }}>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-3">
-            <h2 className="text-lg font-semibold text-[var(--gs-text)]">{t.home.recentTitle}</h2>
+            <h2 className="gs-section-title text-lg font-semibold text-[var(--gs-text)]">{t.home.recentTitle}</h2>
             {recents.length > 0 && (
               <span className="text-xs text-[var(--gs-muted)] tabular-nums">
                 {recents.length} {recents.length === 1 ? t.common.project : t.common.projects}
@@ -286,7 +286,7 @@ export function HomeView({
           <section className="gs-enter flex flex-col gap-3" style={{ animationDelay: '95ms' }}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
-                <h2 className="text-lg font-semibold text-[var(--gs-text)]">{localHeading}</h2>
+                <h2 className="gs-section-title text-lg font-semibold text-[var(--gs-text)]">{localHeading}</h2>
                 {localDocsRoots.length > 0 && (
                   <p className="text-xs text-[var(--gs-muted)] truncate flex items-center gap-1 mt-0.5">
                     <Folder className="w-3.5 h-3.5 shrink-0 opacity-75" />
@@ -363,7 +363,7 @@ export function HomeView({
         {reviews && (
           <section className="gs-enter flex flex-col gap-3" style={{ animationDelay: '110ms' }}>
             <div>
-              <h2 className="text-lg font-semibold text-[var(--gs-text)]">{REVIEW_DICT[lang].space}</h2>
+              <h2 className="gs-section-title text-lg font-semibold text-[var(--gs-text)]">{REVIEW_DICT[lang].space}</h2>
               <p className="mt-0.5 text-sm text-[var(--gs-muted)]">{REVIEW_DICT[lang].homeHint}</p>
             </div>
             {reviews}

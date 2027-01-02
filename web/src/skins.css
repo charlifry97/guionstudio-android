@@ -1,7 +1,7 @@
 /* Estilos de la interfaz (5.0). Clásico no toca nada. La hoja del guion no cambia en ninguno. */
 
 html.gs-skin-cartel,
-html.gs-skin-vidrio {
+html.gs-glass {
   --gs-c-blue: #015cab;
   --gs-c-red: #cb0f10;
   --gs-c-yellow: #f5d409;
@@ -24,13 +24,19 @@ html.gs-skin-cartel .gs-topbar::after {
 html.gs-skin-cartel .gs-views .gs-seg-thumb { background: var(--gs-c-yellow) !important; box-shadow: none !important; }
 html.gs-skin-cartel .gs-views [aria-current='page'] { color: var(--gs-c-blue) !important; font-weight: 800; }
 html.gs-skin-cartel .gs-doc-title,
-html.gs-skin-cartel .gs-outline-title {
+html.gs-skin-cartel .gs-outline-title.font-semibold,
+html.gs-skin-cartel .gs-section-title {
   font-family: 'Archivo', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-stretch: 62%;
   font-weight: 900;
   letter-spacing: 0.01em;
 }
-html.gs-skin-cartel .gs-doc-title { font-size: 1.3rem; color: var(--gs-c-blue) !important; }
+html.gs-skin-cartel .gs-doc-title { font-size: 1.25rem; line-height: 1; color: var(--gs-c-blue) !important; }
+/* Actos y secuencias en la letra del cartel; las escenas siguen en la de lectura, para que la lista respire */
+html.gs-skin-cartel .gs-outline-title.font-semibold { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; color: var(--gs-c-blue); }
+html.gs-skin-cartel.dark .gs-outline-title.font-semibold { color: var(--gs-c-yellow); }
+html.gs-skin-cartel .gs-section-title { font-size: 1.5rem; line-height: 1; text-transform: uppercase; letter-spacing: 0.02em; color: var(--gs-c-blue); }
+html.gs-skin-cartel.dark .gs-section-title { color: var(--gs-c-yellow); }
 html.gs-skin-cartel.dark .gs-doc-title { color: var(--gs-c-yellow) !important; }
 html.gs-skin-cartel [role='tab'][aria-selected='true'] { background: var(--gs-c-blue) !important; color: #fff !important; box-shadow: none !important; }
 html.gs-skin-cartel .gs-btn-primary {
@@ -40,6 +46,14 @@ html.gs-skin-cartel .gs-btn-primary {
   font-weight: 800;
   box-shadow: none;
 }
+html.gs-skin-cartel .gs-btn {
+  border-radius: 4px;
+  border: 2px solid var(--gs-c-blue) !important;
+  background: transparent !important;
+  color: var(--gs-c-blue) !important;
+  font-weight: 700;
+}
+html.gs-skin-cartel.dark .gs-btn { border-color: var(--gs-c-yellow) !important; color: var(--gs-c-yellow) !important; }
 html.gs-skin-cartel .gs-hero,
 html.gs-skin-cartel .gs-hero.gs-hero-glass {
   background: var(--gs-c-yellow) !important;
@@ -55,8 +69,11 @@ html.gs-skin-cartel .gs-hero h1 {
   color: var(--gs-c-blue);
 }
 html.gs-skin-cartel .gs-hero button {
+  height: 46px !important;
+  padding: 0 1rem !important;
+  font-size: 14px !important;
   border-radius: 4px !important;
-  border: 2.5px solid var(--gs-c-blue) !important;
+  border: 2px solid var(--gs-c-blue) !important;
   background: transparent !important;
   color: var(--gs-c-blue) !important;
   font-weight: 800 !important;
@@ -64,56 +81,120 @@ html.gs-skin-cartel .gs-hero button {
 }
 html.gs-skin-cartel .gs-hero button:first-of-type { background: var(--gs-c-blue) !important; color: #fff !important; }
 
-/* ── Vidrio: cristal teñido con los colores del cartel ── */
-html.gs-skin-vidrio body {
+/* ── Vidrio: capa de cristal líquido encima del estilo elegido (Clásico o Cartel) ──
+   Referentes: el vidrio líquido de Apple (refracta, borde de luz, brillo que sigue al ratón, rebote al pulsar),
+   Adam Perlis (metal líquido y cromo) y los colores del cartel como tinte. */
+html.gs-glass {
+  --gs-glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 -1px 0 rgba(1, 45, 90, 0.12);
+  --gs-glass-tint: linear-gradient(115deg, rgba(1, 92, 171, 0.13), rgba(203, 15, 16, 0.07) 50%, rgba(245, 212, 9, 0.13));
+}
+html.gs-glass.dark { --gs-glass-rim: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.35); }
+/* Lo que el cristal deja ver detrás: luces de los tres colores */
+html.gs-glass body {
   background:
-    radial-gradient(60vw 50vh at 8% -10%, rgba(1, 92, 171, 0.22), transparent 70%),
-    radial-gradient(50vw 45vh at 100% 0%, rgba(203, 15, 16, 0.14), transparent 70%),
-    radial-gradient(60vw 50vh at 90% 110%, rgba(245, 212, 9, 0.2), transparent 70%),
+    radial-gradient(55vw 50vh at 6% -8%, rgba(1, 92, 171, 0.26), transparent 70%),
+    radial-gradient(45vw 45vh at 102% 4%, rgba(203, 15, 16, 0.16), transparent 70%),
+    radial-gradient(55vw 50vh at 92% 108%, rgba(245, 212, 9, 0.22), transparent 70%),
     var(--gs-chrome-bg);
+  background-attachment: fixed;
 }
-html.gs-skin-vidrio .gs-glass-bar,
-html.gs-skin-vidrio .gs-glass-sidebar {
-  background:
-    linear-gradient(110deg, rgba(1, 92, 171, 0.14), rgba(203, 15, 16, 0.08) 55%, rgba(245, 212, 9, 0.14)),
-    color-mix(in srgb, var(--gs-chrome-bg) 62%, transparent) !important;
-  backdrop-filter: blur(20px) saturate(1.7);
-  -webkit-backdrop-filter: blur(20px) saturate(1.7);
-  border-color: rgba(255, 255, 255, 0.55) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+html.gs-glass .gs-glass-bar,
+html.gs-glass .gs-glass-sidebar,
+html.gs-glass .gs-glass-toolbar {
+  background: var(--gs-glass-tint), color-mix(in srgb, var(--gs-chrome-bg) 58%, transparent) !important;
+  backdrop-filter: blur(22px) saturate(1.8);
+  -webkit-backdrop-filter: blur(22px) saturate(1.8);
+  border-color: rgba(255, 255, 255, 0.5) !important;
+  box-shadow: var(--gs-glass-rim);
 }
-html.gs-skin-vidrio.dark .gs-glass-bar,
-html.gs-skin-vidrio.dark .gs-glass-sidebar { border-color: rgba(255, 255, 255, 0.12) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1); }
-html.gs-skin-vidrio .gs-glass-popover {
-  background: color-mix(in srgb, var(--gs-popover-bg) 70%, transparent) !important;
-  backdrop-filter: blur(24px) saturate(1.6);
-  -webkit-backdrop-filter: blur(24px) saturate(1.6);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 20px 46px rgba(1, 45, 90, 0.22);
+html.gs-glass.dark .gs-glass-bar,
+html.gs-glass.dark .gs-glass-sidebar,
+html.gs-glass.dark .gs-glass-toolbar { border-color: rgba(255, 255, 255, 0.1) !important; }
+html.gs-glass .gs-glass-popover,
+html.gs-glass .gs-modal-panel,
+html.gs-glass .gs-guide-bubble {
+  background: var(--gs-glass-tint), color-mix(in srgb, var(--gs-popover-bg) 68%, transparent) !important;
+  backdrop-filter: blur(26px) saturate(1.7);
+  -webkit-backdrop-filter: blur(26px) saturate(1.7);
+  box-shadow: var(--gs-glass-rim), 0 24px 50px rgba(1, 35, 70, 0.25) !important;
 }
-html.gs-skin-vidrio .gs-views .gs-seg-thumb,
-html.gs-skin-vidrio [role='tab'][aria-selected='true'] {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.35)) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(1, 92, 171, 0.18), 0 3px 10px rgba(1, 92, 171, 0.2) !important;
+/* Píldoras de cristal: la vista activa, la pestaña activa y los botones */
+html.gs-glass .gs-seg-thumb,
+html.gs-glass [role='tab'][aria-selected='true'] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.32)) !important;
+  border-radius: 999px !important;
+  box-shadow: var(--gs-glass-rim), 0 0 0 0.5px rgba(1, 45, 90, 0.18), 0 4px 12px rgba(1, 92, 171, 0.22) !important;
+  color: var(--gs-text) !important;
 }
-html.gs-skin-vidrio.dark .gs-views .gs-seg-thumb,
-html.gs-skin-vidrio.dark [role='tab'][aria-selected='true'] {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08)) !important;
-}
-html.gs-skin-vidrio .gs-btn-primary {
-  background: linear-gradient(180deg, rgba(1, 92, 171, 0.92), rgba(1, 70, 140, 0.96)) !important;
+html.gs-glass.dark .gs-seg-thumb,
+html.gs-glass.dark [role='tab'][aria-selected='true'] { background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.07)) !important; }
+/* Sobre Cartel, la vista activa sigue amarilla, pero de cristal */
+html.gs-glass.gs-skin-cartel .gs-views .gs-seg-thumb { background: linear-gradient(180deg, rgba(255, 236, 120, 0.95), rgba(245, 212, 9, 0.7)) !important; }
+html.gs-glass .gs-views,
+html.gs-glass .gs-views button { border-radius: 999px; }
+html.gs-glass .gs-btn-primary {
+  background: linear-gradient(180deg, rgba(40, 130, 215, 0.95), rgba(1, 80, 155, 0.97)) !important;
   color: #fff !important;
-  border-radius: 999px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 4px 14px rgba(1, 92, 171, 0.35);
+  border-radius: 999px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -2px 4px rgba(0, 30, 70, 0.3), 0 6px 16px rgba(1, 92, 171, 0.35) !important;
 }
-html.gs-skin-vidrio .gs-press:active { transform: scale(0.96); }
-html.gs-skin-vidrio .gs-doc-title { color: var(--gs-c-blue) !important; }
-html.gs-skin-vidrio.dark .gs-doc-title { color: #fff !important; }
+html.gs-glass .gs-btn {
+  border-radius: 999px !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.28)) !important;
+  border-color: rgba(255, 255, 255, 0.6) !important;
+  box-shadow: var(--gs-glass-rim), 0 3px 10px rgba(1, 45, 90, 0.12);
+}
+html.gs-glass.dark .gs-btn { background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05)) !important; border-color: rgba(255, 255, 255, 0.14) !important; }
+/* Rebote al pulsar, como el cristal de Apple */
+html.gs-glass .gs-press { transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+html.gs-glass .gs-press:active { transform: scale(0.94); transition-duration: 90ms; }
+/* Interruptor del propio Vidrio: mando de cristal */
+html.gs-glass .gs-switch-knob { background: linear-gradient(180deg, #fff, rgba(255, 255, 255, 0.75)); box-shadow: var(--gs-glass-rim), 0 2px 6px rgba(0, 0, 0, 0.25); transform-origin: center; }
+html.gs-glass .gs-switch:active .gs-switch-knob { scale: 1.15 0.9; }
+/* Tarjeta de Inicio: encima del degradado o del cartel amarillo, una lámina de cristal con brillo que sigue al ratón */
+html.gs-glass .gs-hero { position: relative; overflow: hidden; }
+html.gs-glass .gs-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 60% at calc(50% + var(--mx, 0) * 40%) calc(30% + var(--my, 0) * 40%), rgba(255, 255, 255, 0.35), transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22), transparent 45%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+html.gs-glass .gs-hero button {
+  border-radius: 999px !important;
+  backdrop-filter: blur(14px) saturate(1.6);
+  -webkit-backdrop-filter: blur(14px) saturate(1.6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 4px 14px rgba(0, 0, 0, 0.15) !important;
+}
+/* El nombre en metal líquido (guiño a Adam Perlis) */
+html.gs-glass .gs-hero h1,
+html.gs-glass .gs-doc-title {
+  background: linear-gradient(100deg, #f4f6f8 0%, #9aa3ad 22%, #ffffff 38%, #6d7680 55%, #e9edf1 72%, #a7afb8 100%);
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent;
+  animation: gs-liquid-metal 9s ease-in-out infinite alternate;
+}
+html.gs-glass:not(.dark) .gs-doc-title { background-image: linear-gradient(100deg, #1c1f24 0%, #5b6470 25%, #1c1f24 45%, #7c8692 65%, #22262c 100%); }
+html.gs-glass.gs-skin-cartel .gs-hero h1 { background-image: linear-gradient(100deg, #013e7a 0%, #2a7fd0 25%, #015cab 45%, #4d9be0 65%, #013e7a 100%); }
+@keyframes gs-liquid-metal { to { background-position: 100% 0; } }
 
-/* Sin transparencias si el sistema lo pide, o si no sabe hacer cristal */
+/* Sin transparencias si el sistema lo pide */
 @media (prefers-reduced-transparency: reduce) {
-  html.gs-skin-vidrio .gs-glass-bar,
-  html.gs-skin-vidrio .gs-glass-sidebar,
-  html.gs-skin-vidrio .gs-glass-popover { background: var(--gs-chrome-bg) !important; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  html.gs-glass .gs-glass-bar,
+  html.gs-glass .gs-glass-sidebar,
+  html.gs-glass .gs-glass-toolbar,
+  html.gs-glass .gs-glass-popover,
+  html.gs-glass .gs-modal-panel { background: var(--gs-chrome-bg) !important; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.gs-glass .gs-hero h1, html.gs-glass .gs-doc-title { animation: none; }
 }
 
 /* ── Movimiento: fundido entre vistas y elemento compartido ── */
@@ -140,12 +221,7 @@ html.gs-vt .gs-sheet-swap { animation: none !important; }
 .gs-guide-talking .gs-guide-mouth { animation: gs-guide-talk 220ms ease-in-out infinite alternate; }
 .gs-guide-shine { opacity: 0.35; }
 html.gs-skin-cartel .gs-guide-shine { opacity: 0; }
-html.gs-skin-vidrio .gs-guide-shine { opacity: 1; mix-blend-mode: screen; }
-html.gs-skin-vidrio .gs-guide-bubble {
-  background: color-mix(in srgb, var(--gs-popover-bg) 72%, transparent);
-  backdrop-filter: blur(22px) saturate(1.6);
-  -webkit-backdrop-filter: blur(22px) saturate(1.6);
-}
+html.gs-glass .gs-guide-shine { opacity: 1; mix-blend-mode: screen; }
 .gs-guide-spot { transition: top 320ms var(--gs-ease-out), left 320ms var(--gs-ease-out), width 320ms var(--gs-ease-out), height 320ms var(--gs-ease-out); }
 @keyframes gs-guide-float { 50% { transform: translateY(-5px) rotate(-2deg); } }
 @keyframes gs-guide-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
