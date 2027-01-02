@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FileDown, Undo2, Redo2 } from 'lucide-react';
+import { FileDown, Keyboard, Undo2, Redo2 } from 'lucide-react';
 import { StructureResizer } from './PanelResizer';
 import { MotherFolder, type MotherFolderActions } from './MotherFolder';
 import { SaveVersionButton } from './SaveVersionButton';
@@ -385,24 +385,27 @@ export function StoryWorkspace({
             type="button"
             onClick={onUndo}
             disabled={!canUndo}
-            className="gs-press h-8 px-2 rounded-md text-xs font-medium inline-flex items-center gap-1 text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+            title={t.common.undo}
+            aria-label={t.common.undo}
+            className="gs-press w-8 h-8 rounded-md inline-flex items-center justify-center text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
           >
-            <Undo2 className="w-3.5 h-3.5" />
-            <span>{t.common.undo}</span>
+            <Undo2 className="w-4 h-4" />
           </button>
           <button
             type="button"
             onClick={onRedo}
             disabled={!canRedo}
-            className="gs-press h-8 px-2 rounded-md text-xs font-medium inline-flex items-center gap-1 text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
+            title={t.common.redo}
+            aria-label={t.common.redo}
+            className="gs-press w-8 h-8 rounded-md inline-flex items-center justify-center text-[var(--gs-text)] hover:bg-black/8 dark:hover:bg-white/10 disabled:opacity-35 disabled:pointer-events-none cursor-pointer"
           >
-            <Redo2 className="w-3.5 h-3.5" />
-            <span>{t.common.redo}</span>
+            <Redo2 className="w-4 h-4" />
           </button>
-          <SaveVersionButton fileName={openFileName} onClick={onSaveVersion} />
+          <SaveVersionButton fileName={openFileName} onClick={onSaveVersion} iconOnly />
           <div className="flex-1" />
-          <span className="text-xs text-[var(--gs-muted)] whitespace-nowrap">
-            {t.story.accentHint}
+          {/* El atajo de acentos queda como ayuda del icono */}
+          <span role="img" title={t.story.accentHint} aria-label={t.story.accentHint} className="w-8 h-8 inline-flex items-center justify-center text-[var(--gs-muted)]">
+            <Keyboard className="w-4 h-4" />
           </span>
         </div>
 

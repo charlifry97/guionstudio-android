@@ -106,11 +106,11 @@ export function TopBar({
     setTitleDraft(null);
   };
   const rightControlsRef = useRef<HTMLDivElement>(null);
-  // Iconos: crecen poco y hacia abajo. Vistas (Guion, Historia…): el mismo movimiento de campana
+  // Iconos: crece el dibujo, centrado en su botón y sin salirse (16 px × 1,22 cabe en 32). Vistas: la misma campana
   const headerRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const stops = [
-      rightControlsRef.current && magnify(rightControlsRef.current, { peak: 1.28, origin: 'center top', iconOnly: true }),
+      rightControlsRef.current && magnify(rightControlsRef.current, { peak: 1.22, origin: 'center', iconOnly: true }),
       headerRef.current && magnify(headerRef.current, { selector: '.gs-views > button', peak: 1.18, sigma: 60 }),
     ];
     return () => stops.forEach((stop) => stop && stop());
