@@ -19,6 +19,7 @@ import {
 import { WindowControls, handleWindowDrag } from './WindowControls';
 import { ProjectSearchPopover } from './ProjectSearchPopover';
 import { useI18n } from '../contexts/I18nContext';
+import { magnify } from '../lib/motion';
 import { REVIEW_DICT } from '../lib/i18nReview';
 import type {
   PaperPresetName,
@@ -105,6 +106,8 @@ export function TopBar({
     setTitleDraft(null);
   };
   const rightControlsRef = useRef<HTMLDivElement>(null);
+  // Los iconos de la derecha crecen al acercar el ratón, como el Dock
+  useEffect(() => (rightControlsRef.current ? magnify(rightControlsRef.current) : undefined), []);
 
   useEffect(() => {
     if (!openPopover) return;
@@ -129,7 +132,7 @@ export function TopBar({
     }`;
 
   return (
-    <header onMouseDown={handleWindowDrag} className="gs-glass-bar border-b h-12 px-3 flex items-center gap-3 shrink-0 z-30 relative">
+    <header onMouseDown={handleWindowDrag} className="gs-topbar gs-glass-bar border-b h-12 px-3 flex items-center gap-3 shrink-0 z-30 relative">
       {/* Left */}
       <div className="flex items-center gap-2 shrink-0">
         <button
@@ -214,10 +217,10 @@ export function TopBar({
             onBlur={onTitleDone}
             placeholder={t.topBar.titlePlaceholder}
             aria-label={t.topBar.titleAria}
-            className="gs-tab-in w-full max-w-[340px] h-8 px-3 rounded-lg bg-transparent hover:bg-black/5 dark:hover:bg-white/8 focus:bg-black/6 dark:focus:bg-white/10 focus:ring-2 focus:ring-neutral-500/25 text-center text-sm font-semibold text-[var(--gs-text)] placeholder:text-[var(--gs-muted)] focus:outline-none transition-all duration-200 truncate"
+            className="gs-doc-title gs-tab-in w-full max-w-[340px] h-8 px-3 rounded-lg bg-transparent hover:bg-black/5 dark:hover:bg-white/8 focus:bg-black/6 dark:focus:bg-white/10 focus:ring-2 focus:ring-neutral-500/25 text-center text-sm font-semibold text-[var(--gs-text)] placeholder:text-[var(--gs-muted)] focus:outline-none transition-all duration-200 truncate"
           />
         ) : (
-          <span className="gs-tab-in font-display text-base font-bold tracking-tight text-[var(--gs-text)] select-none">
+          <span className="gs-doc-title gs-tab-in font-display text-base font-bold tracking-tight text-[var(--gs-text)] select-none">
             GuionStudio
           </span>
         )}
@@ -248,6 +251,7 @@ export function TopBar({
         <div className="relative">
           <button
             type="button"
+            data-guide="appearance"
             onClick={() => toggle('paper')}
             title={t.topBar.paperTooltip}
             aria-label={t.topBar.paperTooltip}
@@ -313,6 +317,7 @@ export function TopBar({
         <div className="relative">
           <button
             type="button"
+            data-guide="menu"
             onClick={() => toggle('menu')}
             title={t.topBar.menuTooltip}
             aria-label={t.topBar.menuTooltip}

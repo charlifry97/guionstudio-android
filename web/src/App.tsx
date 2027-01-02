@@ -132,6 +132,9 @@ import { LinksDialog } from './components/LinkDialogs';
 import { CollaboratorDialog } from './components/CollaboratorDialog';
 import { CoWritersPanel } from './components/CoWritersPanel';
 import { CoSyncBar } from './components/CoSyncBar';
+import { crossfade } from './lib/motion';
+import { Guide } from './components/Guide';
+import { guideSeen, markGuideSeen } from './lib/guide';
 import { coStatusOf, syncProject, type CoStatus } from './lib/coSync';
 import { closedOf, coWritingOf, joinFromSnapshot, rebaseOnto, reopen, type AuthorSnapshot } from './lib/coWriter';
 import { coWritersOf } from './lib/coAuthor';
@@ -512,6 +515,12 @@ export default function App() {
   }, []);
 
   // ── Coescritura ──
+  // Guía de uso: sola la primera vez; después, desde el menú
+  const [guideOpen, setGuideOpen] = useState(() => !guideSeen());
+  const closeGuide = useCallback(() => {
+    markGuideSeen();
+    setGuideOpen(false);
+  }, []);
   const [coStatus, setCoStatus] = useState<Record<string, CoStatus>>({});
   const [coBusy, setCoBusy] = useState('');
   const coSync = useCallback(async (doc: ProjectDocument) => {
@@ -2087,6 +2096,10 @@ export default function App() {
         case 'update':
           setModal({ type: 'update' });
           break;
+        case 'guide':
+          setModal({ type: 'none' });
+          setGuideOpen(true);
+          break;
         case 'about':
           setModal({ type: 'about' });
           break;
@@ -2266,8 +2279,10 @@ export default function App() {
         sidebarVisible={sidebarVisible}
         onToggleSidebar={() => setSidebarVisible((v) => !v)}
         onChangeViewMode={(mode: ViewMode) => {
-          setReviewDoc(null);
-          if (activeDoc) updateDoc(activeDoc.id, (d) => ({ ...d, viewMode: mode }));
+          crossfade(() => {
+            setReviewDoc(null);
+            if (activeDoc) updateDoc(activeDoc.id, (d) => ({ ...d, viewMode: mode }));
+          });
         }}
         onChangeTitle={(next) => {
           if (!activeDoc) return;
@@ -2960,6 +2975,7 @@ export default function App() {
           onClose={() => setModal({ type: 'none' })}
         />
       )}
+      {guideOpen && <Guide onClose={closeGuide} />}
       {modal.type === 'cowriters' && activeDoc && (
         <CoWritersPanel doc={activeDoc} me={loadMyName() || rt.someone} onChange={(next) => updateDoc(next.id, () => next)} onClose={() => setModal({ type: 'none' })} />
       )}

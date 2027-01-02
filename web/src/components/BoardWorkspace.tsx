@@ -35,6 +35,7 @@ import { ModalFrame, btnPrimary, btnSecondary } from './Modals';
 import type { Anchor } from './CharacterBox';
 import { rectOf } from './RolesEditor';
 import { SceneCardDialog } from './SceneCardDialog';
+import { crossfade } from '../lib/motion';
 
 const LOOSE = 'loose';
 /** Prueba que se estaba viendo en cada documento, para volver a ella */
@@ -453,7 +454,8 @@ export function BoardWorkspace({
   goRef.current = (id) => {
     window.clearTimeout(clickTimer.current);
     const at = doc.cards.placed.find((c) => c.id === id);
-    if (at) onOpenScene(at.offset);
+    // La tarjeta pulsada crece hasta ser la hoja del guion
+    if (at) crossfade(() => onOpenScene(at.offset), document.activeElement?.closest('.gs-card'));
     else setOpen(id);
   };
   const goTo = useCallback((id: string) => goRef.current(id), []);

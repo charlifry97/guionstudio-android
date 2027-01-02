@@ -1190,7 +1190,7 @@ export function ScriptEditor({
   return (
     <div className="flex-1 min-w-0 flex flex-col h-full min-h-0">
       {/* Top format toolbar */}
-      <div className="gs-glass-toolbar border-b px-2.5 py-1.5 flex items-center gap-1 overflow-x-auto shrink-0">
+      <div data-guide="format" className="gs-glass-toolbar border-b px-2.5 py-1.5 flex items-center gap-1 overflow-x-auto shrink-0">
         <button
           type="button"
           onClick={onUndo}
@@ -1362,7 +1362,7 @@ export function ScriptEditor({
         ) : (
           <div
             key="editor-sheet"
-            className="gs-sheet-swap font-script mx-auto h-fit min-h-[560px] shrink-0 relative"
+            className="gs-shared-target gs-sheet-swap font-script mx-auto h-fit min-h-[560px] shrink-0 relative"
             style={{ width: `${sheet.width}px`, fontSize: `${sheet.fontPx}px` }}
           >
             <div

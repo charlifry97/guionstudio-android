@@ -1,0 +1,153 @@
+/* Estilos de la interfaz (5.0). Clásico no toca nada. La hoja del guion no cambia en ninguno. */
+
+html.gs-skin-cartel,
+html.gs-skin-vidrio {
+  --gs-c-blue: #015cab;
+  --gs-c-red: #cb0f10;
+  --gs-c-yellow: #f5d409;
+}
+.gs-doc-title { transition: color 200ms var(--gs-ease-out); }
+.gs-dock button { transition: transform 140ms var(--gs-ease-out); transform-origin: center bottom; }
+
+/* ── Cartel: colores planos y la letra estrecha de la web ── */
+html.gs-skin-cartel .gs-topbar::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 4px;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--gs-c-blue) 0 33.33%, var(--gs-c-red) 33.33% 66.66%, var(--gs-c-yellow) 66.66%);
+}
+html.gs-skin-cartel .gs-views .gs-seg-thumb { background: var(--gs-c-yellow) !important; box-shadow: none !important; }
+html.gs-skin-cartel .gs-views [aria-current='page'] { color: var(--gs-c-blue) !important; font-weight: 800; }
+html.gs-skin-cartel .gs-doc-title,
+html.gs-skin-cartel .gs-outline-title {
+  font-family: 'Archivo', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-stretch: 62%;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+}
+html.gs-skin-cartel .gs-doc-title { font-size: 1.3rem; color: var(--gs-c-blue) !important; }
+html.gs-skin-cartel.dark .gs-doc-title { color: var(--gs-c-yellow) !important; }
+html.gs-skin-cartel [role='tab'][aria-selected='true'] { background: var(--gs-c-blue) !important; color: #fff !important; box-shadow: none !important; }
+html.gs-skin-cartel .gs-btn-primary {
+  background: var(--gs-c-blue) !important;
+  color: #fff !important;
+  border-radius: 4px;
+  font-weight: 800;
+  box-shadow: none;
+}
+html.gs-skin-cartel .gs-hero,
+html.gs-skin-cartel .gs-hero.gs-hero-glass {
+  background: var(--gs-c-yellow) !important;
+  color: var(--gs-c-blue) !important;
+  box-shadow: none !important;
+}
+html.gs-skin-cartel .gs-hero h1 {
+  font-family: 'Archivo', system-ui, sans-serif;
+  font-stretch: 62%;
+  font-weight: 900;
+  font-size: clamp(2.6rem, 6vw, 4.2rem);
+  line-height: 0.9;
+  color: var(--gs-c-blue);
+}
+html.gs-skin-cartel .gs-hero button {
+  border-radius: 4px !important;
+  border: 2.5px solid var(--gs-c-blue) !important;
+  background: transparent !important;
+  color: var(--gs-c-blue) !important;
+  font-weight: 800 !important;
+  box-shadow: none !important;
+}
+html.gs-skin-cartel .gs-hero button:first-of-type { background: var(--gs-c-blue) !important; color: #fff !important; }
+
+/* ── Vidrio: cristal teñido con los colores del cartel ── */
+html.gs-skin-vidrio body {
+  background:
+    radial-gradient(60vw 50vh at 8% -10%, rgba(1, 92, 171, 0.22), transparent 70%),
+    radial-gradient(50vw 45vh at 100% 0%, rgba(203, 15, 16, 0.14), transparent 70%),
+    radial-gradient(60vw 50vh at 90% 110%, rgba(245, 212, 9, 0.2), transparent 70%),
+    var(--gs-chrome-bg);
+}
+html.gs-skin-vidrio .gs-glass-bar,
+html.gs-skin-vidrio .gs-glass-sidebar {
+  background:
+    linear-gradient(110deg, rgba(1, 92, 171, 0.14), rgba(203, 15, 16, 0.08) 55%, rgba(245, 212, 9, 0.14)),
+    color-mix(in srgb, var(--gs-chrome-bg) 62%, transparent) !important;
+  backdrop-filter: blur(20px) saturate(1.7);
+  -webkit-backdrop-filter: blur(20px) saturate(1.7);
+  border-color: rgba(255, 255, 255, 0.55) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+html.gs-skin-vidrio.dark .gs-glass-bar,
+html.gs-skin-vidrio.dark .gs-glass-sidebar { border-color: rgba(255, 255, 255, 0.12) !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+html.gs-skin-vidrio .gs-glass-popover {
+  background: color-mix(in srgb, var(--gs-popover-bg) 70%, transparent) !important;
+  backdrop-filter: blur(24px) saturate(1.6);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 20px 46px rgba(1, 45, 90, 0.22);
+}
+html.gs-skin-vidrio .gs-views .gs-seg-thumb,
+html.gs-skin-vidrio [role='tab'][aria-selected='true'] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.35)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(1, 92, 171, 0.18), 0 3px 10px rgba(1, 92, 171, 0.2) !important;
+}
+html.gs-skin-vidrio.dark .gs-views .gs-seg-thumb,
+html.gs-skin-vidrio.dark [role='tab'][aria-selected='true'] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.08)) !important;
+}
+html.gs-skin-vidrio .gs-btn-primary {
+  background: linear-gradient(180deg, rgba(1, 92, 171, 0.92), rgba(1, 70, 140, 0.96)) !important;
+  color: #fff !important;
+  border-radius: 999px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 4px 14px rgba(1, 92, 171, 0.35);
+}
+html.gs-skin-vidrio .gs-press:active { transform: scale(0.96); }
+html.gs-skin-vidrio .gs-doc-title { color: var(--gs-c-blue) !important; }
+html.gs-skin-vidrio.dark .gs-doc-title { color: #fff !important; }
+
+/* Sin transparencias si el sistema lo pide, o si no sabe hacer cristal */
+@media (prefers-reduced-transparency: reduce) {
+  html.gs-skin-vidrio .gs-glass-bar,
+  html.gs-skin-vidrio .gs-glass-sidebar,
+  html.gs-skin-vidrio .gs-glass-popover { background: var(--gs-chrome-bg) !important; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+
+/* ── Movimiento: fundido entre vistas y elemento compartido ── */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 200ms; animation-timing-function: var(--gs-ease-out); }
+::view-transition-group(gs-shared) { animation-duration: 360ms; animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+html.gs-sharing .gs-shared-target { view-transition-name: gs-shared; }
+/* Durante la transición no se suman las entradas de siempre */
+html.gs-vt .gs-view-swap,
+html.gs-vt .gs-sheet-swap { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}
+
+/* ── Personajes de la guía ── */
+.gs-guide-char { overflow: visible; animation: gs-guide-float 3.2s ease-in-out infinite; }
+.gs-guide-square { animation-delay: -1s; }
+.gs-guide-triangle { animation-delay: -2s; }
+.gs-guide-eye { transform-box: fill-box; transform-origin: center; animation: gs-guide-blink 4.6s infinite; }
+.gs-guide-mouth { transform-box: fill-box; transform-origin: center; }
+.gs-guide-talking .gs-guide-mouth { animation: gs-guide-talk 220ms ease-in-out infinite alternate; }
+.gs-guide-shine { opacity: 0.35; }
+html.gs-skin-cartel .gs-guide-shine { opacity: 0; }
+html.gs-skin-vidrio .gs-guide-shine { opacity: 1; mix-blend-mode: screen; }
+html.gs-skin-vidrio .gs-guide-bubble {
+  background: color-mix(in srgb, var(--gs-popover-bg) 72%, transparent);
+  backdrop-filter: blur(22px) saturate(1.6);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+}
+.gs-guide-spot { transition: top 320ms var(--gs-ease-out), left 320ms var(--gs-ease-out), width 320ms var(--gs-ease-out), height 320ms var(--gs-ease-out); }
+@keyframes gs-guide-float { 50% { transform: translateY(-5px) rotate(-2deg); } }
+@keyframes gs-guide-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+@keyframes gs-guide-talk { from { transform: scaleY(0.35); } to { transform: scaleY(1.1); } }
+@media (prefers-reduced-motion: reduce) {
+  .gs-guide-char, .gs-guide-eye, .gs-guide-talking .gs-guide-mouth, .gs-guide-spot { animation: none !important; transition: none !important; }
+}

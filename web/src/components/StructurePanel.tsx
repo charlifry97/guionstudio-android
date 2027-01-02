@@ -303,7 +303,7 @@ export function StructurePanel({
   const tabLabel = (key: SidebarTab) => t.structure.tabs[key];
 
   return (
-    <aside className="gs-glass-sidebar relative border-r w-[var(--gs-structure-w,272px)] shrink-0 flex flex-col h-full min-h-0 select-none">
+    <aside data-guide="structure" className="gs-glass-sidebar relative border-r w-[var(--gs-structure-w,272px)] shrink-0 flex flex-col h-full min-h-0 select-none">
       <StructureResizer />
       {/* Segmented switcher with spring sliding indicator */}
       <div className="p-2.5 pb-1.5">

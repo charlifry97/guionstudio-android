@@ -174,7 +174,7 @@ export function HomeView({
         </div>
 
         {/* Proyectos recientes */}
-        <section className="gs-enter" style={{ animationDelay: '70ms' }}>
+        <section data-guide="recents" className="gs-enter" style={{ animationDelay: '70ms' }}>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mb-3">
             <h2 className="text-lg font-semibold text-[var(--gs-text)]">{t.home.recentTitle}</h2>
             {recents.length > 0 && (

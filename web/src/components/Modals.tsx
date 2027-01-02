@@ -150,7 +150,7 @@ export const inputCls =
 export const btnSecondary =
   'gs-press h-9 px-4 rounded-lg border border-[var(--gs-border)] bg-black/5 dark:bg-white/8 text-xs font-medium text-[var(--gs-text)] hover:bg-black/10 dark:hover:bg-white/14 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:pointer-events-none';
 export const btnPrimary =
-  'gs-press h-9 px-4 rounded-lg bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900 text-xs font-semibold hover:opacity-90 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:pointer-events-none shadow-sm hover:shadow';
+  'gs-btn-primary gs-press h-9 px-4 rounded-lg bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900 text-xs font-semibold hover:opacity-90 inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-40 disabled:pointer-events-none shadow-sm hover:shadow';
 
 // ────────────────────────── Metadata ──────────────────────────
 

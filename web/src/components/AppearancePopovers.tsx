@@ -4,6 +4,9 @@ import { DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, PAPER_PRESETS } from '../lib/constant
 import { useI18n } from '../contexts/I18nContext';
 import { isPhone } from '../lib/device';
 import type { PaperPresetName, ThemePreference } from '../types/guion';
+import { useState } from 'react';
+import { SKINS, SKIN_DICT, loadSkin, saveSkin, type Skin } from '../lib/skin';
+import { GUIDE_DICT } from '../lib/guide';
 
 /** Un solo menú de apariencia: tema arriba y color del papel debajo. */
 export function PaperColorPopover({
@@ -134,6 +137,38 @@ function ThemeSegment({
           ))}
         </div>
       </div>
+      <SkinSegment />
+    </div>
+  );
+}
+
+/** Estilo de la interfaz: Clásico, Cartel o Vidrio */
+function SkinSegment() {
+  const { lang } = useI18n();
+  const d = SKIN_DICT[lang];
+  const [skin, setSkin] = useState<Skin>(() => loadSkin());
+  const activeIdx = SKINS.indexOf(skin);
+  return (
+    <div className="mt-3">
+      <div className="text-xs font-semibold text-[var(--gs-muted)] mb-2 px-0.5">{d.title}</div>
+      <div className="relative grid grid-cols-3 p-1 rounded-lg bg-black/6 dark:bg-white/8">
+        <span
+          aria-hidden="true"
+          className="gs-seg-thumb absolute top-1 bottom-1 left-1 rounded-md bg-white dark:bg-white/16 shadow-sm pointer-events-none"
+          style={{ width: 'calc((100% - 8px) / 3)', transform: `translateX(${activeIdx * 100}%)` }}
+        />
+        {SKINS.map((id) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={skin === id}
+            onClick={() => { saveSkin(id); setSkin(id); }}
+            className={`relative z-10 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer ${skin === id ? 'text-[var(--gs-text)]' : 'text-[var(--gs-muted)] hover:text-[var(--gs-text)]'}`}
+          >
+            {d[id]}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
@@ -204,6 +239,7 @@ export function MainMenuPopover({
 
       <div className="my-1 border-t border-[var(--gs-border)]" />
       {item(PROFILE_DICT[lang].menu, 'profile')}
+      {item(GUIDE_DICT[lang].menu, 'guide')}
       {item(t.menu.update, 'update')}
       {item(t.menu.about, 'about')}
     </div>
