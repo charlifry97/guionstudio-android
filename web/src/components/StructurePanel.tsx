@@ -442,7 +442,7 @@ export function StructurePanel({
                         if (!draggedRef.current) onSceneActivate(item.line);
                       }}
                       title={t.structure.dragHint}
-                      className="flex-1 min-w-0 text-left flex flex-col gap-0.5 cursor-[inherit] transition-transform duration-150 group-hover:translate-x-0.5"
+                      className="flex-1 min-w-0 text-left flex flex-col gap-0.5 cursor-[inherit]"
                     >
                       <span
                         className={`text-xs text-[var(--gs-text)] ${

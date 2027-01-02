@@ -818,3 +818,11 @@ html.gs-phone .gs-only-phone {
 @media (prefers-reduced-motion: reduce) {
   .gs-sheet-up { animation: none; }
 }
+
+/* Iconos (reglas del referente «muy importante»): una sola familia y un solo grosor, el del trazo de la letra;
+   el texto manda y el icono acompaña al 65 %, salvo el activo o el que tiene el ratón encima */
+svg.lucide { stroke-width: 1.5; }
+.gs-menu-item svg.lucide { opacity: 0.65; transition: opacity 150ms var(--gs-ease-out); }
+.gs-menu-item:hover svg.lucide,
+.gs-menu-item[aria-current] svg.lucide,
+.gs-menu-item[aria-checked='true'] svg.lucide { opacity: 1; }
