@@ -106,8 +106,15 @@ export function TopBar({
     setTitleDraft(null);
   };
   const rightControlsRef = useRef<HTMLDivElement>(null);
-  // Los iconos de la derecha crecen al acercar el ratón, como el Dock
-  useEffect(() => (rightControlsRef.current ? magnify(rightControlsRef.current) : undefined), []);
+  // Iconos: crecen poco y hacia abajo. Vistas (Guion, Historia…): el mismo movimiento de campana
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const stops = [
+      rightControlsRef.current && magnify(rightControlsRef.current, { peak: 1.28, origin: 'center top' }),
+      headerRef.current && magnify(headerRef.current, { selector: '.gs-views > button', peak: 1.18, sigma: 60 }),
+    ];
+    return () => stops.forEach((stop) => stop && stop());
+  }, []);
 
   useEffect(() => {
     if (!openPopover) return;
@@ -132,7 +139,7 @@ export function TopBar({
     }`;
 
   return (
-    <header onMouseDown={handleWindowDrag} className="gs-topbar gs-glass-bar border-b h-12 px-3 flex items-center gap-3 shrink-0 z-30 relative">
+    <header ref={headerRef} onMouseDown={handleWindowDrag} className="gs-topbar gs-glass-bar border-b h-12 px-3 flex items-center gap-3 shrink-0 z-30 relative">
       {/* Left */}
       <div className="flex items-center gap-2 shrink-0">
         <button

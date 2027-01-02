@@ -7,7 +7,7 @@ html.gs-glass {
   --gs-c-yellow: #f5d409;
 }
 .gs-doc-title { transition: color 200ms var(--gs-ease-out); }
-.gs-dock button { transition: transform 120ms var(--gs-ease-out); transform-origin: center; position: relative; }
+.gs-dock button { transition: transform 120ms var(--gs-ease-out); position: relative; }
 .gs-dock button:hover { z-index: 1; }
 
 /* ── Cartel: colores planos y la letra estrecha de la web ── */

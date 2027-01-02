@@ -35,15 +35,19 @@ export function crossfade(update: () => void, shared?: Element | null): void {
 }
 
 /** Iconos que crecen al acercar el ratón, con la curva de campana del referente: el más cercano crece más y los vecinos lo acompañan con menos intensidad. Devuelve cómo quitarlo */
-export function magnify(bar: HTMLElement, { sigma = 38, peak = 1.6 } = {}): () => void {
+export function magnify(
+  bar: HTMLElement,
+  { sigma = 38, peak = 1.6, selector = ':scope > button, :scope > * > button', origin = 'center' } = {}
+): () => void {
   if (reduced() || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return () => undefined;
-  const items = () => [...bar.querySelectorAll<HTMLElement>(':scope > button, :scope > * > button')];
+  // Se buscan en cada movimiento: las vistas aparecen y desaparecen al abrir o cerrar un guion
+  const items = () => [...bar.querySelectorAll<HTMLElement>(selector)];
   const move = (e: PointerEvent) => {
     for (const b of items()) {
       const r = b.getBoundingClientRect();
       const d = Math.abs(e.clientX - (r.left + r.width / 2));
-      // shortcut: tope ×1,6 en vez del ×1,78 del reel, para que el icono no se salga de la barra de 48 px
       const s = 1 + (peak - 1) * Math.exp(-(d * d) / (2 * sigma * sigma));
+      b.style.transformOrigin = origin;
       b.style.transform = s > 1.001 ? `scale(${s.toFixed(3)})` : '';
     }
   };
