@@ -59,7 +59,7 @@ export function magnify(bar: HTMLElement, { sigma = 38, peak = 1.6 } = {}): () =
   };
 }
 
-/** Lente de cristal del estilo Vidrio: un filtro SVG que abomba el fondo de la tarjeta de Inicio donde está el ratón */
+/** Lente de cristal del estilo Vidrio: un filtro SVG que abomba el fondo de la tarjeta de Inicio donde está el ratón, con aberración cromática */
 export function installLens(): void {
   if (document.getElementById('gs-lens')) return;
   const R = 130;
@@ -90,7 +90,15 @@ export function installLens(): void {
     <feFlood flood-color="rgb(128,128,128)" result="neutral"/>
     <feImage id="gs-lens-map" href="${c.toDataURL()}" x="-999" y="-999" width="${R * 2}" height="${R * 2}" preserveAspectRatio="none" result="lens"/>
     <feComposite in="lens" in2="neutral" operator="over" result="map"/>
-    <feDisplacementMap in="SourceGraphic" in2="map" scale="120" xChannelSelector="R" yChannelSelector="G"/>
+    <!-- Aberración cromática: cada canal se desvía un poco distinto, como en un cristal real -->
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="132" xChannelSelector="R" yChannelSelector="G" result="dr"/>
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="120" xChannelSelector="R" yChannelSelector="G" result="dg"/>
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="108" xChannelSelector="R" yChannelSelector="G" result="db"/>
+    <feColorMatrix in="dr" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/>
+    <feColorMatrix in="dg" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g"/>
+    <feColorMatrix in="db" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b"/>
+    <feComposite in="r" in2="g" operator="arithmetic" k2="1" k3="1" result="rg"/>
+    <feComposite in="rg" in2="b" operator="arithmetic" k2="1" k3="1"/>
   </filter>`;
   document.body.appendChild(svg);
   const map = svg.querySelector('#gs-lens-map');
